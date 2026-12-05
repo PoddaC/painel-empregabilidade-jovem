@@ -12,6 +12,8 @@ Fontes:
 - IBGE: data/processed/ibge_desocupacao_jovem.csv (python -m src.coletar_ibge)
 - Noticias: data/processed/noticias_emprego.csv + os rotulos de tendencia e
   setor do banco de provas (data/analisador/banco_de_provas.csv, feitos a mao)
+- Novo Caged (MTE): data/processed/caged_micro_*.csv (python -m src.coletar_caged_micro):
+  em que setores e cargos o emprego com carteira contratou jovens, por UF
 
 Tambem acha as ENTIDADES de um texto (UFs, regioes, grupos de idade): e o
 que a memoria de notas anota e o que decide quais fatos entram.
@@ -23,7 +25,8 @@ import unicodedata
 from collections import Counter
 from functools import lru_cache
 
-from src.data_access import BASE, carregar_ibge, carregar_noticias, id_da_noticia
+from src.data_access import BASE, carregar_caged, carregar_ibge, carregar_noticias, id_da_noticia
+from src.indicadores_caged import reais, resumo_caged, sinal
 from src.tarefas import rotulo
 
 BANCO = BASE / "data" / "analisador" / "banco_de_provas.csv"
@@ -109,6 +112,7 @@ def recarregar():
     """Esquece o cache (depois de uma coleta nova)."""
     _ibge.cache_clear()
     _noticias.cache_clear()
+    _caged.cache_clear()
 
 
 def _fmt(x):
@@ -211,9 +215,67 @@ def fatos_noticias():
     return out
 
 
-def montar_fatos(lugares=(), grupos=(), com_noticias=True):
+# -------------------------------------------------------------------
+# NOVO CAGED (emprego com carteira)
+# -------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _caged():
+    uf_secao, ocupacoes, _ = carregar_caged()
+    return resumo_caged(uf_secao, ocupacoes)
+
+
+def _pct(x):
+    return f"{_fmt(x)}%"
+
+
+def linhas_caged_lugar(c, lugar, n=3):
+    """Tres linhas de fato do Caged para um lugar: o total, os setores e os cargos."""
+    t = c["total"].get(lugar)
+    if t is None:
+        return [f"- {lugar}: sem dados do Novo Caged no painel."]
+    out = [f"- {lugar}: {milhares(t['contratacoes'])} contratações com carteira; jovens de 18 a 24 anos foram "
+           f"{_pct(t['pct_jovem'])} delas; saldo de vagas de 18 a 24 anos {sinal(t['saldo_18_24'])} "
+           f"(todas as idades: {sinal(t['saldo'])}); {milhares(t['contratacoes_18_24'])} jovens de 18 a 24 anos "
+           f"contratados; salário médio de admissão de 18 a 24 anos {reais(t['salario_jovem'])}."]
+    setores = c["setores"].get(lugar, [])[:n]
+    if setores:
+        out.append(f"- {lugar}, setores que mais contrataram jovens de 18 a 24 anos: " + "; ".join(
+            f"{s['secao']} {milhares(s['contratacoes_18_24'])} jovens contratados (jovens em {_pct(s['pct_jovem'])} "
+            f"das contratações do setor; saldo de jovens {sinal(s['saldo_18_24'])})" for s in setores) + ".")
+    cargos = c["cargos"].get(lugar, [])[:n]
+    if cargos:
+        out.append(f"- {lugar}, cargos que mais contrataram jovens de 18 a 24 anos: " + "; ".join(
+            f"{nome} ({milhares(qtd)} contratações, salário médio {reais(sal)})" for nome, qtd, sal in cargos) + ".")
+    return out
+
+
+def milhares(n):
+    return f"{n:,}".replace(",", ".")
+
+
+def fatos_caged(lugares):
+    c = _caged()
+    if c is None:
+        return ["Novo Caged: ainda não coletado nesta máquina."]
+    out = [f"Novo Caged (Ministério do Trabalho), emprego COM CARTEIRA, de {c['janela']} ({c['meses']} meses, "
+           "microdados sem ajustes). Mostra onde abriu vaga e quem foi contratado; não inclui emprego informal "
+           "nem diz quem é o melhor candidato."]
+    out += linhas_caged_lugar(c, "Brasil")
+    for lugar in lugares:
+        if lugar == "Brasil":
+            continue
+        if lugar in REGIOES:
+            out.append(f"- {lugar}: o Caged do painel está por UF, não por região.")
+            continue
+        out += linhas_caged_lugar(c, lugar)
+    return out
+
+
+def montar_fatos(lugares=(), grupos=(), com_noticias=True, com_caged=True):
     """O bloco de texto que vai nas instrucoes do modelo."""
     partes = fatos_ibge(list(lugares), list(grupos))
+    if com_caged:
+        partes += [""] + fatos_caged(list(lugares))
     if com_noticias:
         partes += [""] + fatos_noticias()
     return "\n".join(partes)

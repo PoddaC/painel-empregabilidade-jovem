@@ -13,8 +13,9 @@ from collections import Counter, defaultdict
 import streamlit as st
 
 from graficos import barras_destaque, serie_jovens
-from src.data_access import BASE, carregar_ibge, carregar_noticias, id_da_noticia
+from src.data_access import BASE, carregar_caged, carregar_ibge, carregar_noticias, id_da_noticia
 from src.indicadores import milhar, pct, resumo_ibge, trimestre_de
+from src.indicadores_caged import resumo_caged, sinal
 from src.tarefas import rotulo
 
 BANCO = BASE / "data" / "analisador" / "banco_de_provas.csv"
@@ -40,6 +41,8 @@ r = resumo_ibge(ibge)
 banco = ler_csv(BANCO)
 bancada = ler_csv(BANCADA)
 teste = ler_csv(TESTE_MEMORIA)
+caged_uf, caged_oc, fonte_caged = carregar_caged()
+c = resumo_caged(caged_uf, caged_oc)
 
 st.title("Do dado ao insight")
 st.caption("O ciclo de ciência de dados do projeto (TDSP), etapa por etapa, com os números de "
@@ -47,8 +50,9 @@ st.caption("O ciclo de ciência de dados do projeto (TDSP), etapa por etapa, com
 
 # Mapa do ciclo: as quatro etapas lado a lado, cada uma com o seu numero.
 etapas = st.columns(4)
-etapas[0].metric("1 · Coleta", f"{len(noticias)} + {milhar(len(ibge))}",
-                 help="Notícias raspadas + linhas do IBGE pela API.")
+etapas[0].metric("1 · Coleta", "3 fontes",
+                 help=f"IBGE pela API ({milhar(len(ibge))} linhas), Novo Caged por arquivo oficial "
+                      f"({c['meses'] if c else 0} meses de microdados) e {len(noticias)} notícias por raspagem.")
 etapas[1].metric("2 · Preparação", f"{len(banco)} rótulos", help="Notícias rotuladas à mão: o gabarito.")
 etapas[2].metric("3 · Modelos", "2 escolhidos", help="Um local (classifica) e um online (conversa), ambos por medição.")
 etapas[3].metric("4 · Insights", f"{r['brasil']['18 a 24 anos'] / r['brasil']['total']:.1f}×".replace(".", ",")
@@ -68,7 +72,14 @@ if r:
     linhas_coleta.append(
         f"- **Desocupação por idade:** {milhar(len(ibge))} linhas do IBGE (PNAD Contínua, tabela 4094), "
         f"pela **API** de agregados, até o {r['periodo']}; coletadas em {r['coletado_em'][:10]}.")
-linhas_coleta.append("- **A resposta bruta de cada fonte** fica guardada em `data/raw/`, como prova.")
+if c:
+    t = c["total"]["Brasil"]
+    linhas_coleta.append(
+        f"- **Emprego com carteira:** Novo Caged (MTE), de {c['janela']}. As **planilhas mensais** dão o saldo "
+        f"por UF e setor; os **microdados** (por FTP, {milhar(t['contratacoes'])} contratações) dão quem foi "
+        "contratado: idade, escolaridade, cargo e salário. Não há API: o painel oficial é um Power BI.")
+linhas_coleta.append("- **A resposta bruta de cada fonte** fica guardada em `data/raw/`, como prova "
+                     "(as planilhas e os microdados do Caged, grandes demais, ficam fora do GitHub).")
 st.markdown("\n".join(linhas_coleta))
 
 # ===========================================================================
@@ -83,7 +94,10 @@ st.markdown(
     "é o gabarito da bancada.\n"
     "- **IBGE em formato longo:** uma linha por trimestre, lugar e grupo de idade. Valores que o IBGE "
     f"não divulga são **pulados**, não viram zero ({faltam} possíveis).\n"
-    "- **Textos em UTF-8,** um arquivo por notícia; no CSV, só o caminho."
+    "- **Textos em UTF-8,** um arquivo por notícia; no CSV, só o caminho.\n"
+    "- **Caged agregado na coleta:** cada mês de microdados (~4 milhões de linhas) vira contagens por UF "
+    "e setor, e só elas vão para o repositório. O saldo de cada mês é **conferido** contra a planilha "
+    "oficial do MTE, e confere nos 12 meses. Idade e salário médios saem de soma ÷ quantidade."
 )
 
 # ===========================================================================
@@ -148,6 +162,16 @@ if r:
         f"{pct(r['ufs'][0][1])} em {r['ufs'][0][0]}, para 18 a 24 anos (o ranking completo está na Início)."
     )
 
+    if c:
+        t = c["total"]["Brasil"]
+        st.markdown(
+            f"- **O emprego com carteira cresceu puxado pelos jovens:** de {c['janela']}, o saldo dos jovens de 18 a "
+            f"24 anos ({sinal(t['saldo_18_24'])}) foi maior que o saldo total ({sinal(t['saldo'])}), e eles foram "
+            f"{pct(t['pct_jovem'])} das {milhar(t['contratacoes'])} contratações (Novo Caged)."
+        )
+        st.page_link("paginas/planejar.py", label="Setores, cargos e o gráfico \"cresce e contrata jovem\", "
+                     "estado por estado: Planejar um programa", icon="🎯")
+
     st.subheader("Desocupação dos jovens × tom das notícias")
     rot = {id_da_noticia(n): n for n in noticias}
     por_tri = defaultdict(Counter)
@@ -178,4 +202,4 @@ else:
 
 st.divider()
 st.page_link("paginas/conversa.py", label="Quer perguntar do seu jeito? Converse com o assistente", icon="💬")
-st.caption(f"Fontes: Agência Brasil / EBC · {fonte_ibge}")
+st.caption(f"Fontes: Agência Brasil / EBC · {fonte_ibge} · {fonte_caged}")

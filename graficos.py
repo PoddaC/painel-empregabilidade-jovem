@@ -105,3 +105,91 @@ def cartao_link(pagina, titulo, texto, icone):
     with st.container(border=True):
         st.page_link(pagina, label=f"**{titulo}**", icon=icone)
         st.caption(texto)
+
+# -------------------------------------------------------------------
+# NOVO CAGED (emprego com carteira) - setores e jovens
+# -------------------------------------------------------------------
+# Numeros como no Brasil (40.000, nao 40,000). O locale e do Vega; se uma versao
+# antiga do Altair nao aceitar, o grafico sai no formato padrao em vez de quebrar.
+LOCALE_BR = {"number": {"decimal": ",", "thousands": ".", "grouping": [3], "currency": ["R$ ", ""]}}
+
+
+def _em_portugues(grafico):
+    try:
+        com_locale = grafico.configure(locale=LOCALE_BR)
+        com_locale.to_dict()
+        return com_locale
+    except Exception:
+        return grafico
+
+
+def _fmt_br(x, casas=1):
+    return f"{x:.{casas}f}".replace(".", ",")
+
+
+def setores_jovens(setores, n=6, altura=None):
+    """
+    Barras: os n setores que mais CONTRATARAM jovens de 18 a 24 anos em 12
+    meses (as entradas). A dica mostra a fatia de jovens nas contratacoes do
+    setor, o saldo de jovens e o salario medio de admissao do jovem.
+    """
+    dados = [{
+        "setor": s["secao"], "jovens": s["contratacoes_18_24"], "saldo": s["saldo_18_24"],
+        "fatia": _fmt_br(s["pct_jovem"]) + "%",
+        "salario": "R$ " + f"{s['salario_jovem']:,.0f}".replace(",", ".") if s["salario_jovem"] else "—",
+    } for s in setores[:n]]
+    barras = alt.Chart(alt.Data(values=dados)).mark_bar(cornerRadiusEnd=3, color=LARANJA).encode(
+        y=alt.Y("setor:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260)),
+        x=alt.X("jovens:Q", title="jovens de 18 a 24 contratados (12 meses)", axis=alt.Axis(format=",d")),
+        tooltip=[alt.Tooltip("setor:N", title="Setor"),
+                 alt.Tooltip("jovens:Q", title="Jovens contratados", format=",d"),
+                 alt.Tooltip("fatia:N", title="Jovens nas contratações do setor"),
+                 alt.Tooltip("saldo:Q", title="Saldo de jovens (entradas − saídas)", format="+,d"),
+                 alt.Tooltip("salario:N", title="Salário médio de admissão (18 a 24)")],
+    )
+    st.altair_chart(_em_portugues(barras.properties(height=altura or 34 * len(dados) + 40)), width="stretch")
+
+
+ROTULOS = 6  # quantos setores (os de mais contratacoes) levam nome, alem dos em laranja
+
+
+def dispersao_setores(setores, fatia_media, altura=430):
+    """
+    Cada ponto e um setor. X = saldo de vagas em 12 meses (todas as idades);
+    Y = fatia de jovens de 18 a 24 anos nas contratacoes; tamanho = contratacoes.
+    Em laranja, o quadrante que importa: o setor CRESCE (saldo > 0) e CONTRATA
+    JOVEM acima da media do lugar. As linhas tracejadas marcam zero e a media.
+    So os setores em laranja e os ROTULADOS maiores levam nome no grafico (com
+    21 setores, os nomes se sobrepunham); todos mostram tudo ao passar o mouse.
+    """
+    maiores = {s["secao"] for s in sorted(setores, key=lambda s: s["contratacoes"], reverse=True)[:ROTULOS]}
+    dados = []
+    for s in setores:
+        cresce_e_contrata = s["saldo"] > 0 and s["pct_jovem"] > fatia_media
+        dados.append({
+            "setor": s["secao"], "saldo": s["saldo"], "fatia": round(s["pct_jovem"], 1),
+            "contratacoes": s["contratacoes"],
+            "grupo": "Cresce e contrata jovem" if cresce_e_contrata else "Outros setores",
+            "jovens": s["contratacoes_18_24"],
+            "rotulo": s["secao"] if (cresce_e_contrata or s["secao"] in maiores) else "",
+        })
+    base = alt.Chart(alt.Data(values=dados))
+    pontos = base.mark_circle(opacity=0.85, stroke="white", strokeWidth=0.5).encode(
+        x=alt.X("saldo:Q", title="saldo de vagas em 12 meses (todas as idades)", axis=alt.Axis(format=",d")),
+        y=alt.Y("fatia:Q", title="jovens de 18 a 24 nas contratações (%)", scale=alt.Scale(zero=False)),
+        size=alt.Size("contratacoes:Q", legend=None, scale=alt.Scale(range=[60, 900])),
+        color=alt.Color("grupo:N", title=None, legend=alt.Legend(orient="bottom"),
+                        scale=alt.Scale(domain=["Cresce e contrata jovem", "Outros setores"],
+                                        range=[LARANJA, CINZA])),
+        tooltip=[alt.Tooltip("setor:N", title="Setor"),
+                 alt.Tooltip("saldo:Q", title="Saldo (12 meses)", format=",d"),
+                 alt.Tooltip("fatia:Q", title="Jovens nas contratações (%)", format=".1f"),
+                 alt.Tooltip("contratacoes:Q", title="Contratações (todas as idades)", format=",d"),
+                 alt.Tooltip("jovens:Q", title="Jovens de 18 a 24 contratados", format=",d")],
+    )
+    rotulos = base.mark_text(align="left", dx=8, fontSize=11).encode(
+        x="saldo:Q", y="fatia:Q", text="rotulo:N")
+    zero = alt.Chart(alt.Data(values=[{"x": 0}])).mark_rule(strokeDash=[4, 3], color=CINZA).encode(x="x:Q")
+    media = alt.Chart(alt.Data(values=[{"y": fatia_media}])).mark_rule(strokeDash=[4, 3], color=CINZA).encode(y="y:Q")
+    st.altair_chart(_em_portugues((zero + media + pontos + rotulos).properties(height=altura)), width="stretch")
+

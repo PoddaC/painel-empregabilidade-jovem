@@ -2,3 +2,5 @@
 -r requirements.txt
 requests
 beautifulsoup4
+openpyxl     # le as planilhas do Novo Caged (src/coletar_caged.py)
+py7zr        # descompacta os microdados do Novo Caged (src/coletar_caged_micro.py)

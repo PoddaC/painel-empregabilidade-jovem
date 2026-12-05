@@ -1,29 +1,80 @@
 # Painel de Empregabilidade Jovem
 
-Painel para ONGs de empregabilidade juvenil decidirem **para quais setores
-capacitar jovens**, a partir de dados públicos de emprego e de notícias lidas
-por um **modelo de linguagem que roda na própria máquina**.
+Painel para ONGs de empregabilidade juvenil e seus financiadores decidirem
+**onde** concentrar programas de emprego para jovens e **para o quê**
+qualificá-los, a partir da desocupação por idade e estado (API do IBGE), das
+contratações com carteira por setor, idade e cargo (**Novo Caged**, microdados do
+Ministério do Trabalho), de notícias de emprego lidas por um **modelo de
+linguagem local** e de um **assistente com memória** que só usa os números do
+painel.
 
 Projeto de Bloco: IA Aplicada (Infnet) · ODS 8 — Trabalho Decente e
-Crescimento Econômico, meta 8.6.
+Crescimento Econômico, meta 8.6 · pilar **S** do ESG.
+
+| | |
+|---|---|
+| **Painel publicado** | <https://painel-empregabilidade-jovem-enrrdpvyb5o7qedmt3c3vi.streamlit.app> |
+| **Código** | <https://github.com/PoddaC/painel-empregabilidade-jovem> |
+| **Artefatos TDSP / CRISP-DM** | [`docs/`](docs/), com o índice no [Project Charter, seção 10](docs/project_charter.md#10-metodologia) |
+
+> **O link publicado "dorme" sem visitas** (plano gratuito do Streamlit Cloud).
+> Se aparecer *"This app has gone to sleep"*, clique em **"Yes, get this app back
+> up!"** e espere cerca de 30 segundos.
+
+## Como fica
+
+Prints do painel publicado em [`docs/prints/`](docs/prints/).
+
+<!-- PRINTS -->
 
 ## Como as partes se ligam
 
 ```
 Agência Brasil ──(raspagem, à parte)──┐
                                       ├──► data/processed/ ◄──lê── API (FastAPI) ◄──HTTP── Painel (Streamlit)
-API do IBGE ─────(coleta, à parte)────┘          ▲                 │
-                                                 │     modelo de linguagem local
-                                     painel lê o IBGE    (carregado uma vez, sem internet)
+API do IBGE ─────(coleta, à parte)────┤          ▲                 │
+MTE / Novo Caged ─(arquivos, à parte)─┘          │     modelo de linguagem local
+                              painel lê IBGE e Caged  (carregado uma vez, sem internet)
 ```
 
-- **Coleta** (`src/coletar.py`, `src/coletar_textos.py`, `src/coletar_ibge.py`) roda à parte e grava em `data/`.
-- **API** (`api/`) é a única que lê e grava os dados, e é onde mora o modelo.
-- **Painel** (`app.py`, `paginas/`) pede tudo à API. Se ela estiver desligada,
-  o painel lê o disco direto e avisa na barra lateral; só o Analisador fica
-  indisponível.
+- **Coleta** (`src/coletar.py`, `src/coletar_textos.py`, `src/coletar_ibge.py`,
+  `src/coletar_caged.py`, `src/coletar_caged_micro.py`) roda à parte e grava em `data/`.
+- **API** (`api/`) é quem **grava** (notícias enviadas, conversas) e é onde mora o
+  modelo local. Também serve todos os dados por rota, para outros programas.
+- **Painel** (`app.py`, `paginas/`) pede à API as notícias, as análises do modelo
+  local e a conversa; se ela estiver desligada, lê o disco direto e avisa na barra
+  lateral (só o Analisador fica indisponível). IBGE e Caged, que só mudam quando a
+  coleta roda, o painel lê direto dos CSVs: assim o link publicado, onde a API não
+  roda, mostra tudo.
 
 ## Rodar na sua máquina
+
+### Caminho rápido: sem GPU e sem baixar modelo (~5 minutos)
+
+Tudo funciona, menos o modelo local, que é trocado pelas regras de
+palavras-chave (o plano B do projeto, declarado em cada resposta).
+
+```powershell
+git clone https://github.com/PoddaC/painel-empregabilidade-jovem.git
+cd painel-empregabilidade-jovem
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt fastapi uvicorn   # painel + API, sem torch
+copy .env.example .env                   # e cole uma chave do Groq ou do Gemini (gratuitas)
+
+# terminal 1: a API sem modelo
+$env:PAINEL_MOTOR="regras"; uvicorn api.main:app    # http://127.0.0.1:8000/docs
+# terminal 2 (com o .venv ativado): o painel
+streamlit run app.py                                  # http://localhost:8501
+```
+
+Os dados já vêm no repositório. Para rodar os testes, instale
+`requirements-dev.txt` (inclui o torch, ~2 GB) e rode `pytest`: eles não
+precisam de chave nem de modelo baixado. Sem chave no `.env`, a Conversa e a leitura do
+gráfico na Início avisam que estão indisponíveis, e o resto segue. Sem a API
+ligada, só o Analisador fica indisponível.
+
+### Caminho completo: com o modelo local (Qwen2.5-1.5B)
 
 Com Python 3.11+ e, de preferência, um ambiente virtual:
 
@@ -31,6 +82,7 @@ Com Python 3.11+ e, de preferência, um ambiente virtual:
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-api.txt      # painel + API + modelo
+copy .env.example .env                   # chaves do modelo online (Conversa)
 ```
 
 **Placa de vídeo NVIDIA (opcional, recomendado):** no Windows, o
@@ -48,6 +100,8 @@ pip install -r requirements-coleta.txt
 python -m src.coletar
 python -m src.coletar_textos
 python -m src.coletar_ibge      # desocupação dos jovens, pela API do IBGE
+python -m src.coletar_caged     # Novo Caged: as planilhas mensais em data/raw/caged/ (ver abaixo)
+python -m src.coletar_caged_micro   # Novo Caged: 12 meses de microdados por FTP (~600 MB, ~8 min)
 
 # 2. O modelo: uma vez, com internet (~3,1 GB)
 python -m src.baixar_modelo
@@ -60,6 +114,18 @@ streamlit run app.py            # http://localhost:8501
 ```
 
 Depois do passo 2, a API e o painel funcionam **sem internet**.
+
+**As coletas do Novo Caged** (opcionais: os CSVs já vêm no repositório). O
+Caged não tem API, e o painel oficial é um Power BI; por isso o projeto usa os
+arquivos oficiais, que ficam fora do GitHub (`data/raw/caged/`, no `.gitignore`):
+
+- **Planilhas:** baixe "3-tabelas_<mês> de <ano>.xlsx" na
+  [página do Novo Caged](https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/acoes-e-programas/programas-projetos-acoes-obras-e-atividades/estatisticas-trabalho/novo-caged)
+  (uma por mês) e ponha em `data/raw/caged/`. `python -m src.coletar_caged` lê todas.
+- **Microdados:** `python -m src.coletar_caged_micro` baixa sozinho do FTP do MTE
+  (`ftp.mtps.gov.br`; o navegador não abre FTP, mas o Python abre), confere cada
+  mês contra as planilhas e guarda só os totais. Com os arquivos já baixados:
+  `--sem-baixar`.
 
 ## O modelo de linguagem
 
@@ -110,21 +176,29 @@ Configuração por variáveis de ambiente (todas opcionais):
 
 ## A Conversa (TP5): memória conversacional
 
-A página **Conversa (IA)** responde perguntas sobre os dados do painel e
+A página **Pergunte à IA** responde perguntas sobre os dados do painel e
 lembra do que já foi dito ("E em São Paulo?", "voltando ao primeiro estado").
 
 ```
 pergunta ─► memória escolhida (o que o modelo lê da conversa)  src/memoria.py
-        ─► FATOS calculados pelo Python (IBGE + notícias)      src/fatos.py
+        ─► FATOS calculados pelo Python (IBGE + Caged + notícias)  src/fatos.py
         ─► modelo online redige a resposta                      src/llm_api.py
         ─► conferência: número fora dos fatos vira aviso        src/checagem.py
         ─► conversa gravada na API, por id                      api/conversas.py
 ```
 
+**Orientar um jovem.** Uma página à parte recebe o perfil
+de UM jovem em campos fechados (UF, idade, escolaridade, deficiência, restrições
+declaradas), cruza com os microdados do Caged (`src/perfil.py`) e pede ao modelo
+uma orientação que descreve o que cada cargo costuma exigir e marca com ⚠️ o que
+conflita com o declarado, sem nunca dizer que o jovem "não serve"
+(`prompts/perfil_beneficiario.txt`). O perfil não é gravado.
+
 - **Quem responde:** Groq (`openai/gpt-oss-120b`), com o Google Gemini
   (`gemini-3.8-flash`) de reserva. O Qwen local continua no Analisador:
   escolher uma categoria ele faz bem; escrever uma conversa em português, não.
-- **As chaves** ficam no `.env` (fora do Git):
+- **As chaves** ficam no `.env` (fora do Git). Copie o
+  [`.env.example`](.env.example), que lista todas as variáveis, e preencha:
   ```
   GROQ_API_KEY=gsk_...
   GEMINI_API_KEY=...
@@ -136,6 +210,11 @@ pergunta ─► memória escolhida (o que o modelo lê da conversa)  src/memoria
   python -m src.teste_memoria          # ~10 min; grava docs/teste_memoria.md
   ```
 - **Os prompts** estão em [`prompts/`](prompts/), cada um com a justificativa.
+- **A mesma regra na Início:** ao lado do gráfico das UFs, o modelo online
+  escreve 3 frases sobre o ranking (`src/leitura.py`,
+  `prompts/leitura_ranking.txt`). O Python calcula os fatos, o modelo redige, o
+  painel confere os números. O texto fica em cache por 24 h: os fatos só mudam
+  quando o IBGE é coletado de novo.
 - **A conversa é dado pessoal:** mora em `data/conversas/<id>.json` (fora do
   Git), só na máquina da API; o botão "Apagar conversa" (ou
   `DELETE /conversa/{id}`) apaga de vez. A pergunta vai ao provedor externo.
@@ -164,6 +243,8 @@ Documentação interativa em `/docs`. Toda rota declara o que devolve
 | `GET /noticias/estatisticas` | Contagens por editoria, mês e origem | 503 coleta não rodou |
 | `GET /editorias` | As editorias do acervo | 503 coleta não rodou |
 | `POST /noticias` | Grava uma notícia nova | 422 campos inválidos ou a mais · 409 já existe |
+| `GET /indicadores/ibge` | Desocupação dos jovens: Brasil por grupo de idade e as 27 UFs (os números da Início) | 503 IBGE não coletado |
+| `GET /indicadores/caged?uf=Bahia` | Onde os jovens são contratados: total, setores e cargos de um lugar (os números de "Planejar um programa"); aceita UF sem acento, `setores` e `cargos` limitam a lista | 404 lugar inexistente (lista os válidos) · 422 limite fora da faixa · 503 Caged não coletado |
 
 Qualquer erro não previsto vira um **500 em JSON, com um código** que também
 aparece no terminal da API, junto com o traceback.
@@ -211,10 +292,13 @@ a bancada.
 ```
 app.py                  roteador do painel (st.navigation)
 comum.py                o que as páginas compartilham (pede o acervo à API)
-paginas/                Painel: Início · Conversa (IA) · Notícias · Temas das notícias
-                        Como foi feito: Do dado ao insight · Analisador (IA local) · Dados e método
+paginas/                Para decidir: Início (onde agir) · Planejar um programa · Orientar um jovem · Pergunte à IA
+                        Como foi feito: Do dado ao insight · Dados e método
+                        Laboratório de IA local: Notícias · Temas das notícias · Analisador
 graficos.py             os gráficos e blocos visuais que mais de uma página usa (cores fixas por grupo)
-prompts/                os prompts da Conversa, com a justificativa (LEIA-ME.md)
+prompts/                os prompts da Conversa e da leitura da Início, com a justificativa (LEIA-ME.md)
+.env.example            todas as variáveis, com as chaves em branco (copie para .env)
+.streamlit/secrets.toml.example   as chaves no formato dos secrets do Streamlit Cloud
 api/
   main.py               monta a API: lifespan, routers, rede de segurança do 500
   modelos.py            os contratos de entrada e de saída (Pydantic)
@@ -229,6 +313,10 @@ src/
   coletar.py            1ª passada da coleta (listagem)
   coletar_textos.py     2ª passada (texto integral)
   coletar_ibge.py       desocupação por grupo de idade, pela API do IBGE (SIDRA 4094)
+  coletar_caged.py      Novo Caged: saldo por UF e setor, das planilhas mensais do MTE
+  coletar_caged_micro.py  Novo Caged: microdados por FTP (idade, setor, cargo, salário), agregados
+  indicadores_caged.py  os números do Caged (setores e cargos dos jovens por UF), já calculados
+  perfil.py             "Orientar um jovem": o perfil de um jovem cruzado com o Caged
   data_access.py        leitura do disco
   tarefas.py            as perguntas e as categorias que o modelo responde
   analisador_llm.py     o modelo de linguagem local (pontua as categorias)
@@ -243,33 +331,40 @@ src/
   memoria.py            as 4 memórias (inteira, janela, resumo, notas)
   llm_api.py            Groq e Gemini, com reserva e tempo limite
   checagem.py           números da resposta que não estão nos fatos
+  leitura.py            a leitura do ranking das UFs, ao lado do gráfico (Início)
   teste_memoria.py      o teste de 10 perguntas
 data/
   raw/                  o que cada fonte devolveu, sem mexer (HTML, JSON do IBGE)
-  processed/            notícias (CSV), textos (.txt) e desocupação dos jovens (CSV)
+  raw/caged/            planilhas e microdados do Caged (fora do GitHub: ~1,7 GB)
+  processed/            notícias (CSV), textos (.txt), desocupação dos jovens e Caged (CSVs)
   analisador/           banco de provas rotulado e previsões da bancada
 docs/                   TDSP: Project Charter, Data Summary, Relatório de Modelos, Relatório Final;
                         escolha do modelo, bancada (GPU e CPU), teste de memória
   evidencias/           chamadas reais à API, com o log de cada rodada
+  prints/               o painel publicado, página por página
 tests/                  pytest
 ```
 
 ## Publicação
 
-O painel publicado no Streamlit Cloud instala só o `requirements.txt` (sem
-`torch`). Lá não há API, então:
+Publicado em <https://painel-empregabilidade-jovem-enrrdpvyb5o7qedmt3c3vi.streamlit.app> (Streamlit Community Cloud, a partir do `main`).
+O painel publicado instala só o `requirements.txt` (sem `torch`). Lá não há
+API, então:
 
 - **Do dado ao insight, Notícias, Análise e Dados** leem os arquivos do
   repositório e funcionam normalmente.
-- **Conversa** funciona no **modo direto**: o painel chama o modelo online sem
+- **Conversa** e a **leitura do gráfico na Início** funcionam no **modo direto**: o painel chama o modelo online sem
   passar pela API, com a mesma regra (`src/conversa.py`). A conversa fica só na
   sessão do navegador. As chaves vão nos *secrets* do app (Settings → Secrets),
-  no formato TOML, na raiz:
+  no formato TOML, na raiz (modelo em `.streamlit/secrets.toml.example`):
   ```toml
   GROQ_API_KEY = "gsk_..."
   GEMINI_API_KEY = "..."
   ```
 - **Analisador** depende do modelo local e roda só na máquina de quem instala o
   projeto; no link publicado, mostra o aviso.
+
+- **Sem visitas, o app dorme.** Quem abre depois vê *"This app has gone to
+  sleep"*: um clique em "Yes, get this app back up!" e cerca de 30 s.
 
 Nunca suba o `.env` nem o `.streamlit/secrets.toml`: os dois estão no `.gitignore`.

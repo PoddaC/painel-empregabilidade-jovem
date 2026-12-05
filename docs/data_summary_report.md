@@ -1,7 +1,21 @@
 # Data Summary Report — Painel de Empregabilidade Jovem
 
-> Versão final (TP5). Mapeia de onde vêm os dados, em que formato chegam,
-> como são integrados e para que cada um serve, da coleta até a resposta da IA.
+> Versão final (entrega final). Mapeia de onde vêm os dados, em que formato
+> chegam, como são integrados e para que cada um serve, da coleta até a
+> resposta da IA.
+
+O que mudou na entrega final:
+
+1. Entrou a **Fonte 6: o Novo Caged** (Ministério do Trabalho), por **arquivo
+   oficial**: as planilhas mensais e os **microdados**. É a porta que este
+   documento registrava, desde o TP3, como "caminho conhecido para a próxima
+   iteração" (seção sobre Selenium). Com ela o painel responde à pergunta que
+   faltava: **para o quê** qualificar, em que setores e cargos o emprego com
+   carteira contrata jovens, por estado.
+2. Os **FATOS** da conversa passaram a incluir o Caged, com a mesma conferência
+   de números.
+3. Entrou um dado novo de entrada: o **perfil de um beneficiário** (seção "O
+   perfil do beneficiário"), que é dado pessoal e sensível.
 
 O que mudou no TP5:
 
@@ -240,6 +254,125 @@ Esquema de `data/conversas/<id>.json`:
 | `notas` | objeto | `{lugares, grupos, grupo_em_foco}`, anotados pelo Python |
 | `resumo`, `resumo_ate` | texto, número | o resumo feito pelo modelo e até que mensagem ele vai |
 
+## Fonte 6 (entrega final): emprego com carteira — Novo Caged / MTE, por arquivo oficial
+
+- **O que é:** o registro de toda **contratação e todo desligamento com
+  carteira assinada** que as empresas informam ao Ministério do Trabalho e
+  Emprego (eSocial). O IBGE diz **onde** o jovem procura e não acha; o Caged diz
+  **onde e em que setor** o emprego formal está abrindo vagas, e **quem** foi
+  contratado.
+- **Por que:** a pergunta de negócio "para o quê qualificar" não se responde com
+  a PNAD, que não traz setor por idade e UF. Os microdados do Caged trazem, em
+  cada linha, idade, setor (seção da CNAE), UF, escolaridade, cargo (CBO),
+  salário e tipo de deficiência.
+- **Como chega (dois caminhos oficiais):**
+  - **Planilhas mensais** ("3-tabelas_<mês> de <ano>.xlsx"), linkadas na
+    [página do Novo Caged](https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/acoes-e-programas/programas-projetos-acoes-obras-e-atividades/estatisticas-trabalho/novo-caged).
+    Uma por mês, baixada à mão (a página aponta para uma pasta do Google Drive).
+    Trazem o saldo por UF × setor (Tabela 4, só do mês) e as séries desde
+    jan/2020 por setor e por UF (Tabelas 6.1 e 7.1, com ajustes). **Não têm idade.**
+  - **Microdados** (`CAGEDMOV<AAAAMM>.7z`, texto separado por `;`, UTF-8), no FTP
+    `ftp.mtps.gov.br/pdet/microdados/NOVO CAGED/`, com layout e Leia-me na mesma
+    pasta. Uma linha por movimentação: ~4 milhões por mês.
+- **Por que não API, raspagem ou Selenium:** o Caged não tem API, e o painel
+  oficial é um Power BI em que os números nem existem no HTML (seção sobre
+  Selenium). Os arquivos oficiais são o degrau 1 da escada: download e leitura.
+  O FTP não abre nos navegadores atuais, mas abre pelo Python (`ftplib`), que é
+  como o coletor baixa.
+- **Como é coletado:**
+  - `python -m src.coletar_caged` lê todas as planilhas de `data/raw/caged/`
+    (~5 s para 28 planilhas).
+  - `python -m src.coletar_caged_micro` baixa os 12 meses mais recentes (~600 MB
+    na primeira vez), descompacta **um mês por vez** numa pasta temporária,
+    conta e apaga o texto: só os totais vão para `data/processed/`. Baixa tudo
+    antes de processar, porque o servidor do MTE derruba a conexão parada (isso
+    aconteceu na primeira rodada, depois de 6 minutos de processamento).
+    Leva ~8 min (30 s por mês).
+- **Bruto (fora do GitHub, pelo `.gitignore`):** `data/raw/caged/` com as 28
+  planilhas (jul/2024 a out/2026, ~1,1 GB) e `data/raw/caged/microdados/` com os
+  12 meses de microdados (~620 MB), o layout e o Leia-me.
+- **Limpo:** seis CSVs em `data/processed/`:
+
+| Arquivo | Origem | Linhas | O que tem |
+|---|---|---|---|
+| `caged_uf_setor.csv` | Tabela 4 das planilhas | 15.834 | saldo por mês, UF e seção CNAE (sem ajustes), jul/2024 a out/2026 |
+| `caged_serie_setor.csv` | Tabela 6.1 | 492 | série com ajustes dos 5 grandes setores e do total, desde jan/2020 |
+| `caged_serie_uf.csv` | Tabela 7.1 | 2.706 | série com ajustes por Brasil, região e UF, desde jan/2020 |
+| `caged_micro_uf_secao.csv` | microdados | 6.693 | por mês, UF e seção: contratações, jovens, saldo, idade e salário (como somas) |
+| `caged_micro_ocupacoes.csv` | microdados | 5.387 | nos 12 meses: os 10 cargos que mais contrataram jovens, por UF e seção |
+| `caged_micro_perfil.csv` | microdados | 8.309 | nos 12 meses: contratações de jovens por UF, seção, faixa de idade, escolaridade e deficiência |
+
+Dicionário do principal, `caged_micro_uf_secao.csv`:
+
+| Coluna | Tipo | Exemplo | O que é |
+|---|---|---|---|
+| `competencia` | texto | `2026-10` | mês da movimentação |
+| `uf` | texto | `Bahia` | a UF, ou `Brasil` (que inclui a UF não identificada) |
+| `secao` / `secao_letra` | texto | `Comércio` / `G` | seção da CNAE 2.0, com nome curto do projeto |
+| `contratacoes`, `desligamentos`, `saldo` | inteiro | `6109490` | movimentações do mês |
+| `contratacoes_14_17`, `contratacoes_18_24` | inteiro | | contratações por faixa de idade |
+| `saldo_18_24` | inteiro | | contratações menos desligamentos de 18 a 24 anos |
+| `aprendizes`, `contratacoes_pcd` | inteiro | | contratações de aprendizes e de pessoas com deficiência |
+| `soma_idade`, `n_idade` | inteiro | | idade média dos contratados (soma ÷ quantidade); calculada, mas fora das telas: mistura quem entra com quem só troca de empresa |
+| `soma_salario_18_24`, `n_salario_18_24` | número | | para o salário médio de admissão de 18 a 24 anos |
+| `serie` | texto | `sem ajustes` | os microdados são as declarações no prazo |
+
+- **Limpeza:** linhas de seção "Z" (não identificada) saem; a UF 99 (não
+  identificada) entra só no Brasil; salário fora de R$ 200 a R$ 50.000 conta a
+  contratação mas fica fora da **média**; nas planilhas, "-" é zero. Médias saem
+  de **soma ÷ quantidade**, para que juntar meses e UFs não erre (não é média de
+  médias).
+- **Conferências (todas passaram):**
+  - o saldo de cada um dos 12 meses dos microdados, somado por UF, é **igual** ao
+    das planilhas (por exemplo, out/2026: 3.136 nos dois; +3.271 no Brasil);
+  - a soma de 12 meses da série com ajustes (+707.587) bate com a coluna
+    "últimos 12 meses" do próprio MTE;
+  - nas planilhas, cada linha de seção soma as UFs contra a coluna Total, e cada
+    UF soma as seções contra a linha Total.
+- **Problemas encontrados nos dados do MTE (registrados, não corrigidos à mão):**
+  - a planilha de **out/2025** traz na Tabela 4 os dados de outubro com o título
+    "setembro de 2025". O coletor usa o último mês da série da própria planilha
+    e avisa quando o título discorda;
+  - em **fev/2026**, a soma das UFs em Serviços fica 8 vagas abaixo do Total.
+- **O que não dá para usar:**
+  - "**primeiro emprego**": o layout tem o código (tipo de movimentação 10), mas
+    desde o eSocial quase toda admissão vem como 97 ("tipo ignorado"); em
+    out/2026, nenhuma veio como 10;
+  - **tamanho do estabelecimento**: o MTE comunicou em ago/2026 que o campo tem
+    inconsistências e o deixou sem preenchimento.
+- **Cuidado de leitura:** só emprego **com carteira** (informal e autônomo não
+  entram); de 14 a 17 anos, quase só **aprendizes**; o Caged mostra onde abriu
+  vaga e quem foi contratado, **não** quem é o melhor candidato, nem garante vaga.
+  O painel repete isso nas telas e o prompt da conversa proíbe a IA de prometer
+  emprego.
+- **Volume:** 26.195.291 contratações em 12 meses (nov/2025 a out/2026), 27,7%
+  delas de jovens de 18 a 24 anos.
+- **Para que serve no painel:** em "Planejar um programa", os setores que mais
+  contrataram jovens de 18 a 24 no estado escolhido, os cargos de entrada e o
+  gráfico "cresce e contrata jovem"; em "Orientar um jovem", o cruzamento com um
+  perfil; em "Dados e método", a fonte e as conferências; na Conversa, os FATOS
+  do Brasil e dos estados citados. O `caged_micro_perfil.csv` (escolaridade e
+  deficiência) alimenta a página **"Orientar um jovem"**.
+
+## O perfil do beneficiário (entrada da equipe, dado sensível)
+
+- **O que é:** na página "Orientar um jovem", quem atende
+  descreve UM jovem para cruzar com o Caged: UF, idade (14 a 24), escolaridade,
+  deficiência (se houver) e restrições declaradas (pouco atendimento ao público,
+  mobilidade reduzida, evitar esforço pesado).
+- **Por que campos fechados:** deficiência é **dado sensível** (LGPD, art. 5º, II)
+  e o jovem pode ser menor de idade. Não há nome nem texto livre, então não há
+  como identificar a pessoa pelo que entra.
+- **Onde mora:** em lugar nenhum. O perfil não é gravado em disco nem na API;
+  vive só na sessão do navegador até "Limpar o perfil" ou fechar a aba.
+- **O que sai da máquina:** só o bloco de FATOS calculado a partir dele
+  (`src/perfil.py`), que vai ao provedor de IA online, como na Conversa. A
+  própria tela mostra esse bloco ("Mostrar o que o assistente leu").
+- **Por que existe:** perguntado em texto livre ("a melhor opção para um jovem
+  com pouca mobilidade em Sergipe"), o assistente listava os cargos que mais
+  contratam no estado, inclusive servente de obras: os fatos não descreviam a
+  pessoa. Com o perfil, os fatos descrevem.
+
 ## Dados derivados da IA
 
 | Arquivo | Quem gera | O que é |
@@ -249,6 +382,7 @@ Esquema de `data/conversas/<id>.json`:
 | `data/teste_memoria/respostas.csv` | `python -m src.teste_memoria` | As 40 respostas do teste de 10 perguntas: memória, acerto, tokens, tempo, números sem fonte. |
 | `docs/teste_memoria.md` | idem | A tabela que decide a memória padrão. |
 | `docs/evidencias/*.md` | `python -m src.evidencias` | Chamadas reais à API, com o log de cada rodada. |
+| Leitura do ranking (texto na Início) | `src/leitura.py`, a cada visita | 3 frases do modelo online a partir dos fatos do gráfico das UFs. Não é gravada em disco: fica no cache do painel por 24 h. Não contém dado pessoal. |
 
 ## Como os dados chegam à IA (a linhagem completa)
 
@@ -258,6 +392,7 @@ Agência Brasil ─raspagem─► data/raw/*.html ─► noticias_emprego.csv + 
                            banco_de_provas.csv (rótulos à mão)                      │
                                                    │                                │
 API do IBGE ─JSON─► data/raw/ibge_4094_*.json ─► ibge_desocupacao_jovem.csv ────────┤
+MTE (planilhas + FTP) ─► data/raw/caged/ ─► caged_*.csv (só os totais) ─────────────────┤
                                                                                     ▼
                                                              src/fatos.py (o Python calcula)
                                                                                     │ FATOS
@@ -273,7 +408,9 @@ API do IBGE ─JSON─► data/raw/ibge_4094_*.json ─► ibge_desocupacao_jove
 Os **FATOS** de cada pergunta têm sempre: a desocupação do Brasil nos 3 grupos
 de idade no último trimestre (e um ano antes); a dos lugares em foco (os citados
 na pergunta ou lembrados pela memória); as 3 UFs com maior e menor desocupação
-de 18 a 24 anos; e o resumo das notícias (contagem por tendência e por setor, e
+de 18 a 24 anos; do Novo Caged, o Brasil e os estados em foco (total de
+contratações, fatia de jovens, os 3 setores em que o jovem mais entrou e os 3
+cargos que mais contrataram jovens); e o resumo das notícias (contagem por tendência e por setor, e
 as 3 mais recentes). O modelo não lê os CSVs nem calcula: lê esse bloco, de algumas
 centenas de tokens (o que cada pergunta leu, no total, está em
 `docs/teste_memoria.md`).
@@ -309,7 +446,8 @@ publicados como arquivo, por FTP, em texto delimitado por `;`. Isso é degrau 1:
 download e leitura, sem raspagem alguma. O custo está no volume — cada arquivo
 mensal traz uma linha por movimentação de emprego do país inteiro, exigindo um
 passo de agregação por setor antes de chegar ao painel. Registrado como caminho
-conhecido para a próxima iteração.
+conhecido para a próxima iteração. **Na entrega final, essa porta foi usada**
+(Fonte 6): o coletor baixa por FTP, agrega cada mês e guarda só os totais.
 
 **Conclusão:** Selenium não foi adotado. A decisão não é por desconhecimento da
 ferramenta, mas porque nenhuma fonte do projeto está no degrau que a exige — e a
@@ -320,8 +458,10 @@ raspagem, com uma porta melhor disponível um degrau abaixo.
 
 - **Rendimento médio por setor (PNAD / IBGE):** mesmo formato JSON; enriqueceria
   a análise mostrando *quanto* cada setor paga, não só onde há vagas.
-- **Saldo de vagas (Novo CAGED / MTE):** microdados por FTP, conforme descrito
-  acima — mede o *fluxo* de criação de vagas, complementando o *estoque* da PNAD.
+- **Taxa "nem-nem" (IBGE):** outra tabela da PNAD; é a medida exata da meta 8.6,
+  que a desocupação só cobre em parte.
+- **Coleta mensal automática do Caged:** hoje a planilha do mês é baixada à mão
+  e os coletores rodam na máquina; um agendamento mensal faria o resto.
 
 ## Sobre os formatos dos dados
 
@@ -337,6 +477,8 @@ direção a uma tabela limpa que a interface e a API consomem:
 | **CSV** rotulado à mão | banco de provas | métricas da bancada (CSV + Markdown) |
 | **JSON** (semi-estruturado) | API do IBGE | tabela estruturada (painel e FATOS da conversa) |
 | **JSON** (estruturado) | `POST /conversa` | resposta + conversa em `data/conversas/` |
+| **XLSX** (planilha com cabeçalhos mesclados e notas) | planilhas mensais do Novo Caged | 3 CSVs longos (saldo por mês, UF e setor) |
+| **TXT** delimitado, compactado em **7z** (~4 milhões de linhas/mês) | microdados do Novo Caged, por FTP | 3 CSVs de totais (só os totais vão ao repositório) |
 
 É esse caminho **bruto → estruturado** que organiza toda a parte de dados. O
 destino é sempre `data/processed/`. Quem lê e grava ali para os outros é a

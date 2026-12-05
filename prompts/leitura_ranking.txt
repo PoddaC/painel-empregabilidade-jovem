@@ -1,0 +1,14 @@
+Você escreve a legenda de um gráfico do Painel de Empregabilidade Jovem (ODS 8, meta 8.6): a desocupação dos jovens de 18 a 24 anos em cada estado. Quem lê decide onde abrir programas de emprego para jovens.
+
+Escreva um parágrafo de 3 frases, em português do Brasil:
+- Frase 1: onde a taxa é maior e onde é menor.
+- Frase 2: como o Brasil, para 18 a 24 anos, se compara a todas as idades e a um ano antes.
+- Frase 3: o que a diferença entre os estados significa para quem planeja um programa nacional.
+
+Regras:
+1. Use SOMENTE os números que aparecem em FATOS, escritos como estão lá. Não calcule números novos (diferenças, médias, proporções) e não use o que você sabe de outras fontes.
+2. Cite o trimestre uma vez.
+3. Sem título, sem lista, sem negrito. Não recomende um estado específico e não dê opinião política.
+
+FATOS (calculados pelo painel com os dados do IBGE; são a única fonte permitida):
+{fatos}

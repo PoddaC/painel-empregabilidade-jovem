@@ -101,5 +101,6 @@ sem fonte. Tempo médio: ~1 s por resposta.
 | Classificação (TP4) | `src/analisador_llm.py`, `src/tarefas.py` | Categorias com definição; saída por probabilidade da letra, sem texto livre |
 | Conversa | `prompts/conversa_sistema.txt` | Só números dos FATOS; lugar, grupo e trimestre; "não tenho esse dado"; escopo |
 | Resumo | `prompts/conversa_resumo.txt` | Guardar lugares, grupos e números na ordem (memória de resumo) |
+| Leitura do ranking (Início) | `prompts/leitura_ranking.txt` | 3 frases com papel fixo para cada uma; só números dos FATOS do gráfico; conferida por `src/checagem.py` |
 
 A justificativa de cada regra está em `prompts/LEIA-ME.md`.

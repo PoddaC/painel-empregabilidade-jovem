@@ -9,23 +9,12 @@ Dois modos, com a MESMA regra (src/conversa.py):
   deste navegador - some ao fechar a aba ou ao apagar.
 """
 
-import os
-
 import streamlit as st
 
+from comum import chaves_dos_secrets, sem_formula
 from src import cliente_api, llm_api
 from src import conversa as nucleo
 from src import memoria as mem
-
-
-def chaves_dos_secrets():
-    """No Streamlit Cloud as chaves vem dos secrets; copia para o ambiente, onde src/llm_api le."""
-    try:
-        for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "PAINEL_LLM_ORDEM", "PAINEL_GROQ_MODELO", "PAINEL_GEMINI_MODELO"):
-            if k in st.secrets:
-                os.environ.setdefault(k, str(st.secrets[k]))
-    except Exception:  # sem secrets.toml (rodando local): o .env ja foi lido por llm_api
-        pass
 
 
 def conversa_direta_de(msgs):
@@ -98,6 +87,7 @@ DESCRICAO = {
 }
 EXEMPLOS = [
     "Como está a desocupação dos jovens de 18 a 24 anos na Bahia?",
+    "Que cargos mais contratam jovens em Pernambuco?",
     "Quais estados estão pior para os jovens?",
     "O que as notícias coletadas dizem sobre o mercado de trabalho?",
 ]
@@ -108,9 +98,10 @@ st.session_state.setdefault("conversa_memoria", "notas")
 st.session_state.setdefault("conversa_modo", None)    # "api" ou "direto", decidido na 1a pergunta
 st.session_state.setdefault("conversa_local", None)   # a conversa, no modo direto
 
-st.title("Conversa")
+st.title("Pergunte à IA")
 st.caption(
-    "Pergunte sobre a desocupação dos jovens (IBGE) e sobre as notícias coletadas. "
+    "Pergunte sobre a desocupação dos jovens (IBGE), sobre os setores e cargos que contratam jovens "
+    "(Novo Caged) e sobre as notícias coletadas. "
     "O painel calcula os números; o assistente só redige a resposta a partir deles, "
     "e o painel confere se algum número veio de fora."
 )
@@ -145,16 +136,19 @@ with c2:
 st.info(
     "As perguntas são enviadas a um serviço externo de IA (Groq; o Google Gemini é a reserva). "
     "Não escreva dados pessoais. "
-    + ("A conversa fica só nesta aba do navegador e some ao fechá-la."
-       if st.session_state.conversa_modo == "direto"
-       else "A conversa fica guardada na API até você apagá-la."),
+    + {"direto": "A conversa fica só nesta aba do navegador e some ao fechá-la.",
+       "api": "A conversa fica guardada na API do projeto, nesta máquina, até você apagá-la."}.get(
+        st.session_state.conversa_modo,
+        # antes da 1a pergunta ainda nao se sabe se a API esta no ar (no link publicado, nao esta)
+        "Com a API do projeto no ar (na máquina), a conversa fica guardada nela até você apagá-la; "
+        "sem ela, como no link publicado, fica só nesta aba e some ao fechá-la."),
     icon="🔒",
 )
 
 # --- a conversa ----------------------------------------------------------
 for m in st.session_state.conversa_msgs:
     with st.chat_message(m["papel"]):
-        st.markdown(m["texto"])
+        st.markdown(sem_formula(m["texto"]))
         if m.get("aviso"):
             st.warning(m["aviso"], icon="⚠️")
         if m.get("rodape"):
@@ -173,7 +167,7 @@ if pergunta:
     # Mostra a pergunta e espera a resposta; so depois de dar certo as duas
     # entram no historico. Se der errado, nada muda na conversa.
     with st.chat_message("user"):
-        st.markdown(pergunta)
+        st.markdown(sem_formula(pergunta))
     with st.chat_message("assistant"), st.spinner("Calculando os fatos e consultando o assistente..."):
         d = pedir_resposta(pergunta, memoria)
     if d is not None:

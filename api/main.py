@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from api import motor, registro
 from api.erros import erro_inesperado
 from api.modelos import Raiz
-from api.rotas import analise, conversa, noticias
+from api.rotas import analise, conversa, indicadores, noticias
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(message)s")
 
@@ -37,6 +37,8 @@ app = FastAPI(
         "**Conversa** com um assistente sobre os dados do painel, com memoria: "
         "o Python calcula os fatos, um modelo online (Groq, com o Gemini de reserva) "
         "redige a resposta e o painel confere os numeros.\n\n"
+        "**Indicadores**: a desocupacao dos jovens (IBGE) e onde os jovens sao contratados com "
+        "carteira, por setor e cargo (Novo Caged) - os mesmos numeros do painel.\n\n"
         "Projeto de Bloco: IA Aplicada - ODS 8, meta 8.6."
     ),
     lifespan=lifespan,
@@ -47,6 +49,7 @@ app.middleware("http")(registro.registrar)   # uma linha em logs/api.jsonl por c
 app.include_router(noticias.router)
 app.include_router(analise.router)
 app.include_router(conversa.router)
+app.include_router(indicadores.router)
 
 
 @app.get("/", response_model=Raiz, summary="Identifica a API", tags=["api"])
@@ -57,6 +60,7 @@ def raiz():
         "ods": "8 - Trabalho Decente e Crescimento Economico (meta 8.6)",
         "rotas": [
             "/noticias", "/noticias/estatisticas", "/noticias/{id}", "/editorias",
-            "/processar_texto", "/saude", "/conversa", "/conversa/{id}", "/docs",
+            "/processar_texto", "/saude", "/conversa", "/conversa/{id}",
+            "/indicadores/ibge", "/indicadores/caged", "/docs",
         ],
     }

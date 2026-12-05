@@ -228,3 +228,50 @@ class Conversa(BaseModel):
     mensagens: list[Mensagem]
     notas: dict | None
     resumo: str
+
+
+# -------------------------------------------------------------------
+# INDICADORES - IBGE e Novo Caged, os mesmos numeros que o painel mostra
+# (entrega final: antes so as noticias e a conversa tinham rota).
+# -------------------------------------------------------------------
+class TaxaUF(BaseModel):
+    uf: str
+    taxa_18_24_pct: float = Field(description="Desocupação de 18 a 24 anos (%).")
+
+
+class IndicadoresIBGE(BaseModel):
+    fonte: str
+    periodo: str = Field(description="O último trimestre coletado, ex.: '2026-T3'.")
+    brasil: dict[str, float | None] = Field(
+        description="Desocupação no Brasil (%), por grupo: '18 a 24 anos', '14 a 17 anos', 'total'.")
+    ufs_18_24: list[TaxaUF] = Field(description="As 27 UFs, da maior para a menor desocupação de 18 a 24 anos.")
+    coletado_em: str
+
+
+class SetorCaged(BaseModel):
+    secao: str = Field(description="Seção da CNAE, nome curto (ou 'Todos os setores' no total).")
+    contratacoes: int
+    contratacoes_18_24: int = Field(description="Jovens de 18 a 24 anos contratados (as entradas).")
+    pct_jovem: float | None = Field(description="Jovens de 18 a 24 entre os contratados (%).")
+    saldo: int = Field(description="Contratações menos desligamentos, todas as idades.")
+    saldo_18_24: int
+    salario_jovem: float | None = Field(description="Salário médio de admissão de 18 a 24 anos (R$).")
+    aprendizes: int
+    contratacoes_pcd: int = Field(description="Contratações de pessoas com deficiência.")
+
+
+class CargoCaged(BaseModel):
+    cargo: str = Field(description="Ocupação (CBO).")
+    contratacoes_18_24: int
+    salario_medio: float | None = Field(description="Salário médio de admissão de 18 a 24 anos (R$).")
+
+
+class IndicadoresCaged(BaseModel):
+    fonte: str
+    janela: str = Field(description="Os meses somados, ex.: 'nov/2025 a out/2026'.")
+    lugar: str
+    total: SetorCaged
+    setores: list[SetorCaged] = Field(description="Do que mais contratou jovens de 18 a 24 para o que menos.")
+    cargos: list[CargoCaged] = Field(description="Os cargos que mais contrataram jovens de 18 a 24.")
+    coletado_em: str
+

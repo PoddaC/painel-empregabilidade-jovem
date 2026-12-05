@@ -1,6 +1,6 @@
 # Project Charter — Painel de Empregabilidade Jovem
 
-> Versão final (TP5). Documento vivo, revisto ao fim de cada etapa; a
+> Versão final (entrega final). Documento vivo, revisto ao fim de cada etapa; a
 > seção 12 registra o que mudou em cada uma.
 
 ## 1. Contexto e Problema de Negócio
@@ -13,9 +13,13 @@ desalinhados da necessidade real.
 **Perguntas de negócio:**
 1. *Onde o desemprego jovem é maior?* Em que estados, e em que faixa de idade
    (14 a 17 ou 18 a 24 anos), a desocupação está mais alta, e para onde ela vai?
-2. *O que o mercado está sinalizando?* O que as notícias de emprego dizem: o tom
-   (otimista ou pessimista) e os setores em pauta.
-3. *Como quem decide chega a essas respostas sem ser analista?* Perguntando em
+2. *Para o quê qualificar?* Em que setores e cargos o emprego com carteira está
+   contratando jovens, em cada estado, e com que salário de admissão.
+   Para **um jovem específico**, o perfil dele (escolaridade, deficiência,
+   restrições declaradas) cruzado com essas contratações.
+3. *O que o noticiário está sinalizando?* O que as notícias de emprego dizem: o
+   tom (otimista ou pessimista) e os setores em pauta.
+4. *Como quem decide chega a essas respostas sem ser analista?* Perguntando em
    português, a um assistente que responde **só com os dados do painel** e lembra
    do que já foi perguntado.
 
@@ -23,14 +27,17 @@ desalinhados da necessidade real.
 **Dentro do escopo:**
 - Desocupação por grupo de idade (14 a 17, 18 a 24 e total), por **UF**, Grande
   Região e Brasil, nos últimos 20 trimestres: API do IBGE (PNAD Contínua).
+- Contratações com carteira por UF, setor, idade e cargo: **Novo Caged** (MTE),
+  planilhas mensais e microdados, nos últimos 12 meses.
 - Notícias de emprego da Agência Brasil, com texto integral (raspagem).
 - Classificação das notícias por um modelo de linguagem **local** (tendência e setor).
 - Um assistente de **conversa com memória**, por um modelo de linguagem **online**.
 - Painel Streamlit (pessoas) e API FastAPI (programas).
 
 **Fora do escopo:**
-- Vagas em aberto e saldo de empregos (Novo CAGED): investigado e documentado
-  no Data Summary; exige microdados por FTP.
+- **Vagas em aberto** (anúncios): o Caged mede contratações e desligamentos, não
+  vagas ainda abertas; não há fonte pública nacional disso.
+- Emprego **informal** por setor e idade (o Caged só cobre carteira assinada).
 - Recorte por município (a PNAD não tem amostra para isso).
 - Medição do impacto dos cursos de uma ONG (exige dados internos).
 
@@ -38,9 +45,11 @@ desalinhados da necessidade real.
 
 | KPI | Meta | Resultado (TP5) |
 |---|---|---|
-| **Dado real e automático** | Coleta por API (IBGE) e raspagem (notícias), sem número digitado à mão | ✓ 1.787 linhas do IBGE e 42 notícias com texto integral |
+| **Dado real e automático** | Coleta por API (IBGE), arquivo oficial (Caged) e raspagem (notícias), sem número digitado à mão | ✓ 1.787 linhas do IBGE, 12 meses de microdados do Caged (26,2 milhões de contratações) e 42 notícias com texto integral |
+| **Para o quê qualificar** | Setores e cargos que contratam jovens, por UF, conferidos contra o oficial | ✓ 27 UFs, 21 setores; saldo dos 12 meses igual ao das planilhas do MTE, mês a mês |
+| **Outcome** (o KPI do TP1, de volta) | Selecionar ao menos 1 setor em expansão para direcionar um curso, em até 3 cliques | ✓ Início → "Planejar um programa" → estado: os setores que mais contratam jovens e os que "crescem e contratam jovem" (2 cliques) |
 | **Recorte de jovens** | Taxa de 14 a 17 e de 18 a 24 anos por UF, com o último trimestre | ✓ 27 UFs, 2022-T2 a 2026-T3 |
-| **Acesso programático** | Todo o acervo e as análises por endpoint documentado | ✓ todas as rotas documentadas em `/docs` |
+| **Acesso programático** | Todo o acervo e as análises por endpoint documentado | ✓ notícias, análise, conversa e, na entrega final, IBGE e Caged (`/indicadores/ibge`, `/indicadores/caged`), todas documentadas em `/docs` |
 | **Análise por IA local** | Superar as linhas de base no banco de provas, em até ~2 s por análise | Em parte: 0,07 s (GPU); empata em tendência; setor experimental |
 | **Funcionamento offline** | O Analisador roda sem internet após um download | ✓ |
 | **Memória conversacional** | Acertar a 10ª pergunta do teste, que volta à 1ª | ✓ notas 10/10 (janela 9/10) |
@@ -75,6 +84,8 @@ pessoal (seção 9).
 ## 6. Fontes de Dados
 Detalhamento completo em `docs/data_summary_report.md`.
 - **Desocupação por idade:** IBGE, PNAD Contínua, tabela 4094, pela **API** de agregados.
+- **Contratações com carteira:** Novo Caged (MTE), **planilhas mensais** e **microdados**
+  por FTP (sem API; o painel oficial é um Power BI). Só os totais vão ao repositório.
 - **Notícias de emprego:** Agência Brasil (Creative Commons), por **raspagem**, com texto integral.
 - **Rótulos à mão:** 42 notícias rotuladas (tendência e setor), o gabarito dos modelos.
 - **Entradas externas:** upload de CSV no painel e `POST /noticias` na API.
@@ -87,7 +98,25 @@ Detalhamento completo em `docs/data_summary_report.md`.
 responde à pergunta 1 diretamente: no 3º trimestre de 2026, 11,1% para 18 a 24
 anos e 21,5% para 14 a 17, contra 5,2% no total; de 4,7% (Santa Catarina) a
 18,3% (Sergipe) entre os estados, para 18 a 24 anos. As notícias, com texto
-integral, respondem à pergunta 2: o que está em pauta e com que tom.
+integral, respondem à pergunta 3: o que está em pauta e com que tom.
+
+**O Caged responde à pergunta 2, que o IBGE não alcança.** Em 12 meses (nov/2025
+a out/2026), 27,7% das contratações com carteira foram de jovens de 18 a 24
+anos, e o saldo deles (+836.696) foi **maior que o saldo total** (+716.590): o
+emprego formal cresceu puxado pelos jovens. O comércio é a principal porta de
+entrada (34,7% das contratações são de jovens, contra 27,7% no total), e
+os cargos que mais contrataram jovens foram vendedor, alimentador de linha de
+produção e auxiliar de escritório. **Os números vêm do dado, não da IA:** estimar
+"a idade de entrada de um setor" com um modelo seria inventar número. E a idade
+média dos contratados também saiu das telas: ela mistura o jovem que entra com o
+adulto que só troca de empresa no mesmo setor. No lugar, o painel mostra o que
+responde à pergunta: **quantos jovens de 18 a 24 cada setor contratou** (no
+comércio, 2.121.021 em 12 meses, 34,7% das contratações do setor).
+
+**O painel aponta o setor; o curso, quem escolhe é a ONG.** É a divisão do TP1
+("permitir a seleção de pelo menos 1 setor em expansão para direcionar um
+curso"). Indicar cursos por área e município ficou fora de propósito: exigiria
+outra base inteira e tiraria da organização uma decisão que é dela.
 
 **Cada modelo foi escolhido pela tarefa, e por medição.**
 - **Classificar uma notícia** (escolher uma entre poucas categorias) é tarefa
@@ -139,6 +168,16 @@ os números de cada etapa.
   número errado. Nunca se mostra número de exemplo como se fosse dado.
 - **Estrutura do site de notícias mudar:** a extração se apoia no padrão de URL;
   a coleta fica isolada em `src/`.
+- **A IA excluir alguém por um estereótipo** ("tímido não serve para comércio"):
+  no perfil, a IA só descreve o que o cargo costuma exigir e marca conflito com
+  o que foi **declarado**; o prompt proíbe "não serve" e "não pode". Deficiência
+  é dado sensível: campos fechados, sem nome, perfil não gravado.
+- **Ler o Caged como promessa de vaga:** o painel e o prompt dizem que o Caged
+  mostra onde abriu vaga e quem foi contratado, não quem é o melhor candidato.
+- **Planilha ou microdado do MTE mudar ou vir com erro:** o coletor confere cada
+  mês contra a planilha, avisa quando algo não fecha e para se faltar setor ou UF.
+  Dois problemas reais ficaram registrados (título errado em out/2025; 8 vagas em
+  fev/2026). O FTP derruba conexão parada: o coletor baixa tudo antes de processar.
 - **Entrada externa não confiável** (upload, `POST /noticias`, pergunta): validada
   por tipo e tamanho na borda; o id de conversa é conferido antes de virar nome
   de arquivo.
@@ -151,8 +190,13 @@ Cinco peças, com um dono para cada escrita:
    carregado uma vez; conversa com o modelo online; guarda as conversas em
    `data/conversas/<id>.json`, com trava; anota cada chamada em `logs/api.jsonl`
    (nunca o texto da pergunta).
-3. **Painel** (`app.py` + `paginas/`): cliente da API. Páginas: Início · Do dado
-   ao insight · Notícias · Análise · Analisador (IA) · Conversa (IA) · Dados e método.
+3. **Painel** (`app.py` + `paginas/`): cliente da API. O menu é organizado pelas
+   **decisões** de quem usa, não pelas fontes de dado:
+   - **Para decidir:** Início: onde agir · Planejar um programa · Orientar um
+     jovem · Pergunte à IA;
+   - **Como foi feito:** Do dado ao insight · Dados e método;
+   - **Laboratório de IA local:** Notícias · Temas das notícias · Analisador.
+   IBGE e Caged são lidos dos CSVs do repositório.
 4. **Modelo local** (Qwen2.5-1.5B): no disco, só a API acessa.
 5. **Modelo online** (Groq, Gemini): chamado pela API, com as chaves do `.env`.
    No Streamlit Cloud, onde a API não roda, o painel o chama direto (**modo
@@ -173,7 +217,21 @@ como base conceitual. Artefatos em `docs/`:
 | Data Summary Report (fontes, dicionários, linhagem) | `docs/data_summary_report.md` |
 | Model Report | `docs/relatorio_de_modelos.md` (com `escolha_do_modelo.md`, `bancada_resultados*.md` e `teste_memoria.md`) |
 | Exit Report | `docs/relatorio_final.md` |
-| Evidências de funcionamento | `docs/evidencias/` |
+| Evidências de funcionamento | `docs/evidencias/` e `docs/prints/` |
+| Prompts, com a justificativa | `prompts/` (`LEIA-ME.md`) |
+
+**As fases do CRISP-DM no projeto:**
+
+| Fase CRISP-DM | Ciclo TDSP | Onde está |
+|---|---|---|
+| 1. Entendimento do negócio | Business Understanding | Este Charter (seções 1 a 5 e 8) |
+| 2. Entendimento dos dados | Data Acquisition & Understanding | `docs/data_summary_report.md`; coletas em `src/coletar*.py` (IBGE, Caged, notícias); brutos em `data/raw/` |
+| 3. Preparação dos dados | Data Acquisition & Understanding | `data/processed/`; `src/indicadores.py`, `src/indicadores_caged.py` e `src/fatos.py` (os números que a IA lê) |
+| 4. Modelagem | Modeling | Analisador: `src/bancada.py` e `docs/escolha_do_modelo.md`. Conversa: `src/memoria.py` e `prompts/` |
+| 5. Avaliação | Modeling | `docs/bancada_resultados*.md`, `docs/teste_memoria.md`, `src/checagem.py`, `docs/relatorio_de_modelos.md` |
+| 6. Implantação | Deployment / Customer Acceptance | API (`api/`), painel publicado, `docs/evidencias/`, `docs/relatorio_final.md` |
+
+**Links:** painel publicado em <https://painel-empregabilidade-jovem-enrrdpvyb5o7qedmt3c3vi.streamlit.app>; código em <https://github.com/PoddaC/painel-empregabilidade-jovem>.
 
 ## 11. Critério de pronto
 Painel e API rodando, testes passando (`pytest`), dados coletados das fontes reais,
@@ -185,4 +243,9 @@ v1 com amostra manual (TP1) → v2 com raspagem, cache e upload (TP2) → v3
 multipáginas, com texto integral e API própria (TP3) → v4 com modelo de
 linguagem local e o painel como cliente da API (TP4) → **v5 com o IBGE pela
 API e recorte de jovens, o assistente de conversa com memória, a conferência
-dos números e a página do ciclo de dados (TP5).**
+dos números e a página do ciclo de dados (TP5)** → **entrega final com o Novo
+Caged (planilhas e microdados): setores, cargos e salário de admissão dos
+jovens por estado, no painel e na conversa; o menu reorganizado pelas duas
+decisões de quem usa (planejar um programa, orientar um jovem). Com isso o
+projeto volta à pergunta do TP1, "quais setores priorizar na qualificação",
+que o Charter já apontava o Caged para responder, agora por estado.**

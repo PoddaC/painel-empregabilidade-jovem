@@ -30,3 +30,10 @@ logs/
 
 # As conversas da pagina Conversa: dado pessoal (o que alguem perguntou). Moram so na maquina da API.
 data/conversas/
+
+# As planilhas do Novo Caged (~40 MB cada, uma por mes). Vao para o repositorio
+# so os CSVs pequenos que src/coletar_caged.py grava em data/processed/.
+data/raw/caged/
+
+# Atalhos locais (PUBLICAR.bat, mensagens de commit, saidas): so desta maquina.
+_tmp/

@@ -31,19 +31,27 @@ if "uploader_key" not in st.session_state:
 # Uma pergunta, uma pagina. O menu deixa de ser a listagem de uma pasta e
 # vira codigo: titulo, icone e secoes sao decisao nossa - e cada pagina
 # ganha um endereco proprio, que da para mandar por link.
-# Duas secoes, por publico: "Painel" e o que quem decide usa; "Como foi feito"
-# e o que mostra o metodo (e o Analisador, que so roda na maquina).
+# Secoes por DECISAO, nao por fonte de dado (revisao de 05/12/2026):
+# - "Para decidir": o caminho de quem usa - onde agir, planejar um programa,
+#   orientar um jovem, perguntar;
+# - "Como foi feito": o metodo e as fontes, para quem quer auditar;
+# - "Laboratorio de IA local": as noticias raspadas e o modelo que roda na
+#   maquina (Etapas 4 e 8 do curso) - fora do caminho de quem decide.
 pagina = st.navigation({
-    "Painel": [
-        st.Page("paginas/inicio.py", title="Início", icon="🏠", default=True),
-        st.Page("paginas/conversa.py", title="Conversa (IA)", icon="💬"),
-        st.Page("paginas/noticias.py", title="Notícias", icon="📰"),
-        st.Page("paginas/analise.py", title="Temas das notícias", icon="📊"),
+    "Para decidir": [
+        st.Page("paginas/inicio.py", title="Início: onde agir", icon="🏠", default=True),
+        st.Page("paginas/planejar.py", title="Planejar um programa", icon="🎯"),
+        st.Page("paginas/orientar.py", title="Orientar um jovem", icon="🧭"),
+        st.Page("paginas/conversa.py", title="Pergunte à IA", icon="💬"),
     ],
     "Como foi feito": [
         st.Page("paginas/ciclo.py", title="Do dado ao insight", icon="🔄"),
-        st.Page("paginas/analisador.py", title="Analisador (IA local)", icon="🤖"),
         st.Page("paginas/dados.py", title="Dados e método", icon="🗂️"),
+    ],
+    "Laboratório de IA local": [
+        st.Page("paginas/noticias.py", title="Notícias", icon="📰"),
+        st.Page("paginas/analise.py", title="Temas das notícias", icon="📊"),
+        st.Page("paginas/analisador.py", title="Analisador (IA local)", icon="🤖"),
     ],
 })
 

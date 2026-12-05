@@ -11,6 +11,29 @@ from src.data_access import carregar_noticias, id_da_noticia
 CAMPOS = ["titulo", "editoria", "ano_mes", "url"]
 
 
+def sem_formula(texto):
+    """
+    O Markdown do Streamlit le o que esta entre dois '$' como formula (LaTeX):
+    "R$ 1.653 ... R$ 1.631" virava letra de codigo. Escapa o '$' do texto que
+    o modelo escreveu antes de mostrar.
+    """
+    return (texto or "").replace("$", r"\$")
+
+
+def chaves_dos_secrets():
+    """
+    No Streamlit Cloud as chaves do modelo online vem dos secrets; copia para o
+    ambiente, onde src/llm_api le. Usado pela Conversa e pela leitura da Inicio.
+    """
+    import os
+    try:
+        for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "PAINEL_LLM_ORDEM", "PAINEL_GROQ_MODELO", "PAINEL_GEMINI_MODELO"):
+            if k in st.secrets:
+                os.environ.setdefault(k, str(st.secrets[k]))
+    except Exception:  # sem secrets.toml (rodando local): o .env ja foi lido por llm_api
+        pass
+
+
 # -------------------------------------------------------------------
 # CACHE com prazo de 30 s: se a API cair ou voltar, o painel percebe.
 # Pede os dados a API; se ela nao responder, le o disco e avisa.
@@ -107,3 +130,17 @@ def filtros_sidebar(todas):
 
     st.sidebar.caption(f"{len(filtradas)} de {len(todas)} notícias no recorte.")
     return filtradas
+
+
+def escolher_lugar(lugares, rotulo="Estado"):
+    """
+    O estado (ou o Brasil) que a Inicio e a "Do dado ao insight" mostram do
+    Novo Caged. Mesmo truque dos filtros acima: o valor mora numa chave COMUM
+    do session_state, para a escolha atravessar as paginas.
+    """
+    if st.session_state.get("lugar_caged") not in lugares:
+        st.session_state["lugar_caged"] = "Brasil"
+    escolhido = st.selectbox(rotulo, lugares, index=lugares.index(st.session_state["lugar_caged"]))
+    st.session_state["lugar_caged"] = escolhido
+    return escolhido
+

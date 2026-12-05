@@ -14,8 +14,14 @@ import streamlit as st
 from comum import CAMPOS, obter_noticias_coletadas, obter_todas, guarda_sem_dados
 from src import cliente_api
 from graficos import serie_jovens
-from src.data_access import carregar_ibge
-from src.indicadores import resumo_ibge
+from src.data_access import CSV_CAGED_SERIE_SETOR, carregar_caged, carregar_ibge
+from src.indicadores import milhar, resumo_ibge
+from src.indicadores_caged import reais, resumo_caged, sinal
+
+PAGINA_CAGED = ("https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/acoes-e-programas/"
+                "programas-projetos-acoes-obras-e-atividades/estatisticas-trabalho/novo-caged")
+PAGINA_MICRODADOS = ("https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/acoes-e-programas/"
+                     "programas-projetos-acoes-obras-e-atividades/estatisticas-trabalho/microdados-rais-e-caged")
 
 
 def ler_csv_upload(arquivo):
@@ -81,6 +87,66 @@ else:
     with st.expander(f"Tabela completa ({len(ibge)} linhas: trimestre, lugar e grupo de idade)"):
         st.dataframe(ibge, width="stretch", hide_index=True)
     st.caption(f"Fonte: {fonte_ibge}. Coletado em {r['coletado_em'][:10]}.")
+
+st.subheader("Emprego com carteira · Novo Caged (MTE)")
+caged_uf, caged_oc, fonte_caged = carregar_caged()
+c = resumo_caged(caged_uf, caged_oc)
+if c is None:
+    st.warning("Os microdados do Novo Caged ainda não foram coletados nesta máquina. Rode, a partir da raiz "
+               "do projeto:\n\n```\npython -m src.coletar_caged_micro\n```")
+else:
+    t = c["total"]["Brasil"]
+    # A conferencia de 12 meses vem da serie COM ajustes das planilhas (Tabela 6.1).
+    saldo_12m_planilha = None
+    if CSV_CAGED_SERIE_SETOR.exists():
+        with CSV_CAGED_SERIE_SETOR.open(encoding="utf-8") as f:
+            serie = [l for l in csv.DictReader(f) if l["setor"] == "Total"]
+        ultimos = sorted(serie, key=lambda l: l["competencia"])[-c["meses"]:]
+        saldo_12m_planilha = sum(int(l["saldo"]) for l in ultimos)
+    st.markdown(
+        f"Todo admitido ou desligado com carteira assinada, informado pelas empresas ao Ministério do Trabalho. "
+        f"O painel usa **{c['meses']} meses, de {c['janela']}**, por dois caminhos oficiais:\n\n"
+        f"- **Planilhas mensais** ([página do Novo Caged]({PAGINA_CAGED})): saldo de vagas por UF e setor. "
+        "Uma por mês, baixada à mão; `python -m src.coletar_caged` lê todas.\n"
+        f"- **Microdados** ([PDET]({PAGINA_MICRODADOS}), por FTP): uma linha por contratação ou desligamento, "
+        f"com idade, setor, UF, escolaridade, cargo (CBO), salário e deficiência. São {milhar(t['contratacoes'])} "
+        f"contratações em {c['meses']} meses.\n\n"
+        "**Como os microdados viram os números do painel** (`python -m src.coletar_caged_micro`, ~8 min):\n"
+        "1. **Baixa** pelo FTP do MTE um arquivo compactado por mês (`CAGEDMOV<AAAAMM>.7z`, ~50 MB). Tudo é "
+        "baixado antes de processar, porque o servidor derruba conexão parada.\n"
+        "2. **Descompacta** um mês por vez numa pasta temporária (~450 MB de texto, ~4 milhões de linhas).\n"
+        "3. **Conta** por estado e setor: contratações, desligamentos e saldo; quantos tinham 14 a 17 e 18 a 24 "
+        "anos; aprendizes; pessoas com deficiência; salário de admissão dos jovens; os cargos (CBO) que mais "
+        "contrataram jovens; e as contratações de jovens por escolaridade e deficiência (para Orientar um jovem).\n"
+        "4. **Apaga** o texto descompactado: só os totais vão para o repositório (3 CSVs, ~2,6 MB).\n"
+        "5. **Confere** o saldo de cada mês, somado por estado, contra a planilha oficial do mesmo mês.\n\n"
+        "**Por que não por API nem raspagem:** o Caged não tem API, e o painel oficial é um Power BI, em que os "
+        "números nem existem no HTML. Os arquivos oficiais são o caminho mais simples e confiável."
+    )
+    st.markdown(
+        "**Conferências:**\n"
+        f"- o saldo de cada um dos {c['meses']} meses dos microdados, somado por UF, é **igual** ao das planilhas oficiais;\n"
+        + (f"- a soma de {c['meses']} meses no Brasil na série com ajustes das planilhas "
+           f"({sinal(saldo_12m_planilha) if saldo_12m_planilha is not None else '—'}) bate com a coluna "
+           "\"últimos 12 meses\" do próprio MTE;\n")
+        +
+        "- dois problemas do MTE ficaram registrados: a planilha de out/2025 tem o título \"setembro\" (o coletor "
+        "usa o mês da série, não o do título) e em fev/2026 a soma das UFs em Serviços fica 8 vagas abaixo do total."
+    )
+    st.markdown(
+        "**Limites:** só emprego **com carteira** (informal e autônomo não entram); dados **sem ajustes** "
+        "(declarações no prazo); de 14 a 17 anos, quase só **aprendizes**. O campo \"primeiro emprego\" existe no "
+        "layout, mas desde o eSocial vem como \"tipo ignorado\", e o de tamanho do estabelecimento está suspenso "
+        "pelo MTE: nenhum dos dois é usado."
+    )
+    with st.expander(f"Tabela: Brasil por setor, {c['janela']}"):
+        st.dataframe([{
+            "Setor": s["secao"], "Contratações": s["contratacoes"], "Jovens 18-24 contratados": s["contratacoes_18_24"],
+            "Jovens 18-24 (%)": round(s["pct_jovem"], 1), "Salário de admissão 18-24": reais(s["salario_jovem"]),
+            "Saldo (todas as idades)": s["saldo"], "Saldo 18-24": s["saldo_18_24"],
+            "Aprendizes": s["aprendizes"], "Pessoas com deficiência": s["contratacoes_pcd"],
+        } for s in c["setores"]["Brasil"]], hide_index=True, width="stretch")
+    st.caption(f"Fonte: {fonte_caged}. Coletado em {c['coletado_em'][:10]}.")
 
 st.subheader("Notícias de emprego · Agência Brasil")
 st.markdown(

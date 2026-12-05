@@ -11,6 +11,7 @@ import streamlit as st
 from wordcloud import WordCloud
 
 from comum import obter_todas, guarda_sem_dados, filtros_sidebar
+from graficos import barras_destaque
 
 # Palavras vazias (stopwords) - DECISAO EDITORIAL: o que nao agrega a nuvem.
 # Esta lista cresce olhando o resultado; por isso fica visivel aqui.
@@ -33,7 +34,7 @@ def contar_palavras(noticias):
     return Counter(lemas)
 
 
-st.title("Análise")
+st.title("Temas das notícias")
 
 todas, fonte = obter_todas()
 guarda_sem_dados(todas)
@@ -61,7 +62,10 @@ if contagem:
 
     with col_b:
         st.subheader("Palavras mais frequentes")
-        st.bar_chart(dict(contagem.most_common(12)), horizontal=True)
+        # st.bar_chart ordena as barras pelo NOME (alfabetica); aqui a ordem e a da contagem.
+        mais = contagem.most_common(12)
+        barras_destaque([{"nome": p, "valor": n} for p, n in mais], mais[0][0], "vezes no recorte",
+                        altura=24 * len(mais) + 40)
         st.caption("A nuvem mostra destaque; o gráfico mostra a escala real.")
 else:
     st.info("Poucas palavras para montar a nuvem com esse filtro.")
