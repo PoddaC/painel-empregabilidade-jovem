@@ -1,4 +1,4 @@
-# Relatório Final (TDSP: Exit Report) — Painel de Empregabilidade Jovem
+# Relatório Final (TDSP: Exit Report): Painel de Empregabilidade Jovem
 
 > O fechamento do projeto: o problema, o que foi entregue, o que os dados
 > mostram, o que ficou de fora e como continuar.
@@ -54,7 +54,7 @@ e não acha (ODS 8, metas 8.5, 8.6 e 8.b; o S do ESG).
 
 | Entrega | Onde |
 |---|---|
-| Painel Streamlit (7 páginas) | `app.py`, `paginas/` |
+| Painel Streamlit (9 páginas) | `app.py`, `paginas/` |
 | API FastAPI documentada | `api/`, `/docs` |
 | Coletas (raspagem, API do IBGE, textos) | `src/coletar*.py` |
 | Analisador com modelo local | `src/analisador_llm.py`, `POST /processar_texto` |

@@ -1,4 +1,4 @@
-# Relatório de Modelos (TDSP: Model Report) — Painel de Empregabilidade Jovem
+# Relatório de Modelos (TDSP: Model Report): Painel de Empregabilidade Jovem
 
 > Os dois usos de modelo de linguagem do projeto, o que cada um faz, como foi
 > escolhido e como foi medido. Os detalhes ficam nos relatórios gerados pelo

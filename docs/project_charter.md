@@ -1,4 +1,4 @@
-# Project Charter — Painel de Empregabilidade Jovem
+# Project Charter: Painel de Empregabilidade Jovem
 
 > Versão final (entrega final). Documento vivo, revisto ao fim de cada etapa; a
 > seção 12 registra o que mudou em cada uma.
@@ -59,7 +59,7 @@ desalinhados da necessidade real.
 | **Simplicidade** | Achar o principal insight em até 3 cliques | ✓ Início → "Do dado ao insight" |
 
 ## 4. ODS e ESG
-**ODS 8 — Trabalho Decente e Crescimento Econômico.**
+**ODS 8: Trabalho Decente e Crescimento Econômico.**
 - **Meta 8.6:** reduzir a proporção de jovens sem emprego, educação ou formação.
   O painel mede o pedaço "procura e não acha" (a desocupação) e mostra onde ele é
   maior.

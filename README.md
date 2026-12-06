@@ -8,7 +8,7 @@ Ministério do Trabalho), de notícias de emprego lidas por um **modelo de
 linguagem local** e de um **assistente com memória** que só usa os números do
 painel.
 
-Projeto de Bloco: IA Aplicada (Infnet) · ODS 8 — Trabalho Decente e
+Projeto de Bloco: IA Aplicada (Infnet) · ODS 8: Trabalho Decente e
 Crescimento Econômico, meta 8.6 · pilar **S** do ESG.
 
 | | |
@@ -225,7 +225,7 @@ conflita com o declarado, sem nunca dizer que o jovem "não serve"
   GEMINI_API_KEY=...
   ```
   Sem chave, a Conversa responde 503 com o motivo; o resto do painel segue.
-- **As quatro memórias** (Aula 17–18): inteira, janela, resumo e **notas**
+- **As quatro memórias** (Aulas 17 e 18): inteira, janela, resumo e **notas**
   (padrão). Qual mantém o contexto, e a que custo, quem decide é o teste:
   ```powershell
   python -m src.teste_memoria          # ~10 min; grava docs/teste_memoria.md
@@ -255,7 +255,7 @@ Documentação interativa em `/docs`. Toda rota declara o que devolve
 | Rota | O que faz | Erros possíveis |
 |---|---|---|
 | `POST /processar_texto` | Analisa um texto com o modelo local | 422 texto fora do contrato · 503 modelo não carregado · 504 tempo esgotado |
-| `GET /saude` | A API e o modelo estão de pé? Quais provedores da Conversa têm chave? | — |
+| `GET /saude` | A API e o modelo estão de pé? Quais provedores da Conversa têm chave? | (nenhum) |
 | `POST /conversa` | Pergunta ao assistente, com memória | 422 pergunta ou memória inválida · 404 conversa inexistente · 503 nenhum modelo online respondeu |
 | `GET /conversa/{id}` | A conversa guardada | 404 |
 | `DELETE /conversa/{id}` | Apaga a conversa (204) | 404 |

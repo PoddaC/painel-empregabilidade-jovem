@@ -1,4 +1,4 @@
-# Data Summary Report — Painel de Empregabilidade Jovem
+# Data Summary Report: Painel de Empregabilidade Jovem
 
 > Versão final (entrega final). Mapeia de onde vêm os dados, em que formato
 > chegam, como são integrados e para que cada um serve, da coleta até a
@@ -41,7 +41,7 @@ O que mudou no TP4:
 O que mudou no TP3, em relação ao TP2:
 
 1. A Fonte 1 deixou de ser só a **manchete** e passou a incluir a **linha fina e
-   o texto integral** de cada matéria — mudança que viabiliza o uso de LLMs na
+   o texto integral** de cada matéria, mudança que viabiliza o uso de LLMs na
    etapa seguinte.
 2. Entrou uma **quarta via de entrada**: notícias enviadas por outros programas
    através da API própria do projeto.
@@ -49,20 +49,20 @@ O que mudou no TP3, em relação ao TP2:
    registrada ao fim deste documento, com o motivo.
 
 O fio condutor continua o mesmo: trazer o dado bruto de cada fonte e
-transformá-lo numa tabela limpa que a interface — e agora também a API —
+transformá-lo numa tabela limpa que a interface (e agora também a API)
 consome.
 
-## Fonte 1 (implementada): notícias de emprego — Agência Brasil / EBC
+## Fonte 1 (implementada): notícias de emprego, Agência Brasil / EBC
 
 A fonte coletada é a página da tag "emprego" da Agência Brasil, a agência pública
 de notícias da EBC. A coleta acontece em **duas passadas**, por razões práticas
 explicadas abaixo.
 
-**Primeira passada — a listagem** (`src/coletar.py`). Extrai, com **Beautiful
+**Primeira passada: a listagem** (`src/coletar.py`). Extrai, com **Beautiful
 Soup**, as matérias listadas na página de tag: título, editoria, ano-mês de
 publicação e link, percorrendo as primeiras páginas da paginação.
 
-**Segunda passada — o texto** (`src/coletar_textos.py`). Lê o CSV da primeira
+**Segunda passada: o texto** (`src/coletar_textos.py`). Lê o CSV da primeira
 passada e visita cada matéria, extraindo a linha fina e o corpo. É um script
 separado por três motivos: leva cerca de 7 minutos (um `Crawl-delay` de 10s por
 notícia); é **retomável**, pulando o que já está em disco; e mantém a primeira
@@ -72,14 +72,14 @@ passada rápida e independente.
   **separada da aplicação**: baixa a página, salva um *snapshot* do HTML bruto em
   `data/raw/` (prova do que a página dizia) e grava a tabela limpa em
   `data/processed/noticias_emprego.csv`.
-- **Estratégia de extração — listagem:** filtrar os links cujo endereço contém o
+- **Estratégia de extração (listagem):** filtrar os links cujo endereço contém o
   padrão das matérias (`/noticia/`), do qual também se derivam a editoria e o
   ano-mês. Esse padrão de URL é mais estável que classes CSS, que mudam sem aviso.
-- **Estratégia de extração — linha fina:** lida da meta tag `og:description`.
+- **Estratégia de extração (linha fina):** lida da meta tag `og:description`.
   Todo gerenciador de conteúdo de notícia a preenche com a linha fina, porque é o
-  que buscadores e redes sociais exibem no preview do link — o que a torna mais
+  que buscadores e redes sociais exibem no preview do link, o que a torna mais
   estável que qualquer classe CSS.
-- **Estratégia de extração — corpo:** em vez de depender de um seletor fixo, o
+- **Estratégia de extração (corpo):** em vez de depender de um seletor fixo, o
   script pontua cada contêiner da página pela quantidade de texto que ele tem em
   parágrafos e escolhe, entre os melhores pontuados, o **mais específico** (o
   menor). Menu, rodapé, legenda de foto e blocos de "leia também" são removidos
@@ -89,7 +89,7 @@ passada rápida e independente.
   como `<ano_mes>_<slug>.txt`. O corpo **não** entra no CSV: tem milhares de
   caracteres e quebras de linha, e dentro de uma célula estouraria o arquivo. No
   CSV fica o caminho.
-- **Permissão e licença:** o `robots.txt` foi verificado antes da coleta — a
+- **Permissão e licença:** o `robots.txt` foi verificado antes da coleta: a
   raspagem da tag é permitida; há `Crawl-delay: 10`, respeitado entre
   requisições, nas duas passadas. Conteúdo público da EBC sob licença Creative
   Commons, usado para fins acadêmicos, com a fonte citada na aplicação e um
@@ -98,7 +98,7 @@ passada rápida e independente.
   títulos (com lematização em português, unindo singular/plural e conjugações);
   e **estatísticas** por editoria e por mês.
 - **Uso previsto (etapa seguinte):** o texto integral é a matéria-prima das
-  tarefas de LLM — resumo, classificação de sentimento e perguntas e respostas.
+  tarefas de LLM: resumo, classificação de sentimento e perguntas e respostas.
 - **Campos:** `titulo`, `editoria`, `ano_mes`, `url`, `resumo`, `arquivo_texto`.
 
 ## Fonte 2 (implementada): upload de CSV pelo usuário
@@ -110,7 +110,7 @@ coletadas na tela.
 
 - **Como chega:** CSV (estruturado), enviado pelo usuário na sessão.
 - **Tratamento:** os dados enviados ficam no **estado de sessão** (privados
-  daquele usuário), nunca no cache — dado de um usuário não deve vazar para
+  daquele usuário), nunca no cache, porque dado de um usuário não deve vazar para
   outro. Cada linha carrega a **origem** ("enviada" × "coletada"), preservando a
   procedência. Há também **download** do recorte filtrado (com a origem), para o
   usuário levar exatamente o que está vendo.
@@ -125,7 +125,7 @@ upload: o mesmo tipo de dado, entrando sem que ninguém precise abrir uma tela.
 
 - **Como chega:** JSON (estruturado), por requisição HTTP.
 - **Validação:** o corpo é checado **por tipo**, antes de qualquer
-  processamento — título com no mínimo 10 caracteres, `ano_mes` no formato
+  processamento: título com no mínimo 10 caracteres, `ano_mes` no formato
   `AAAA-MM`, limites de tamanho. O que não passa é recusado com código 422 e o
   motivo. Duplicatas (mesma URL já presente no acervo) são recusadas com 409.
 - **Onde fica:** `data/processed/noticias_via_api.csv`, **separado** das
@@ -139,7 +139,7 @@ upload: o mesmo tipo de dado, entrando sem que ninguém precise abrir uma tela.
 
 ## Dados do analisador (novos no TP4)
 
-### O modelo de linguagem — HuggingFace Hub
+### O modelo de linguagem: HuggingFace Hub
 O modelo (`Qwen/Qwen2.5-1.5B-Instruct`) tem procedência e licença, como uma fonte.
 
 - **Como chega:** ~3,1 GB de arquivos, baixados uma vez por
@@ -147,7 +147,7 @@ O modelo (`Qwen/Qwen2.5-1.5B-Instruct`) tem procedência e licença, como uma fo
 - **Licença:** Apache 2.0, sem pedido de acesso.
 - **Depois do download:** a API o carrega do disco, sem internet.
 
-### O banco de provas — `data/analisador/banco_de_provas.csv`
+### O banco de provas: `data/analisador/banco_de_provas.csv`
 - **O que é:** as 42 notícias do acervo, cada uma com o rótulo esperado nas
   duas tarefas (`tendencia`, `setor`) e uma `observacao` nos casos difíceis.
 - **Como foi feito:** rotulado à mão **antes** de rodar qualquer modelo; guarda
@@ -156,19 +156,19 @@ O modelo (`Qwen/Qwen2.5-1.5B-Instruct`) tem procedência e licença, como uma fo
   geral" e 11 em cinco setores. Por isso "sempre a mais comum" entra na comparação.
 - **Limites:** 42 itens (um acerto vale 2,4 pontos); rótulos de uma pessoa só.
 
-### As previsões da bancada — `data/analisador/bancada_previsoes.csv`
+### As previsões da bancada: `data/analisador/bancada_previsoes.csv`
 Cada resposta de cada candidato a cada notícia (esperado, previsto,
 confiança, segundos). Gerado por `python -m src.bancada`, junto com
 `docs/bancada_resultados.md`.
 
-### As análises — `POST /processar_texto`
+### As análises: `POST /processar_texto`
 - **Entrada (JSON):** `texto` (15 a 20.000 caracteres) e `tipo_analise`
   (`tendencia` ou `setor`). Campo a mais é recusado (422).
 - **Saída (JSON, `ResultadoAnalise`):** a categoria (sempre da lista), a
   confiança, as alternativas, o trecho lido, quem analisou e quanto levou.
 - **Não são gravadas:** a análise é refeita a cada pedido.
 
-## Fonte 4 (implementada no TP5): desocupação dos jovens — PNAD Contínua / IBGE, via API
+## Fonte 4 (implementada no TP5): desocupação dos jovens, PNAD Contínua / IBGE, via API
 
 **Correção registrada.** Do TP2 ao TP4, a página "Dados e método" mostrava uma
 lista de cinco setores **digitada no código**, com a legenda "amostra coletada
@@ -229,7 +229,7 @@ número de exemplo no lugar de dado real.
   último trimestre, a série no tempo e o ranking das UFs para 18 a 24 anos. No
   TP5, são os **fatos** que o Python calcula e o modelo lê na conversa.
 
-## Fonte 5 (TP5): a conversa — dado pessoal
+## Fonte 5 (TP5): a conversa, dado pessoal
 
 O que alguém pergunta na página Conversa é **dado pessoal** (pode revelar a
 situação de quem pergunta). Tratamento:
@@ -254,7 +254,7 @@ Esquema de `data/conversas/<id>.json`:
 | `notas` | objeto | `{lugares, grupos, grupo_em_foco}`, anotados pelo Python |
 | `resumo`, `resumo_ate` | texto, número | o resumo feito pelo modelo e até que mensagem ele vai |
 
-## Fonte 6 (entrega final): emprego com carteira — Novo Caged / MTE, por arquivo oficial
+## Fonte 6 (entrega final): emprego com carteira, Novo Caged / MTE, por arquivo oficial
 
 - **O que é:** o registro de toda **contratação e todo desligamento com
   carteira assinada** que as empresas informam ao Ministério do Trabalho e
@@ -435,22 +435,22 @@ exatamente o mesmo HTML.
 natural era o Novo CAGED, que preencheria a lacuna de "vagas em aberto"
 registrada no Project Charter desde o TP1. A divulgação oficial é um relatório
 **Power BI publicado na web**. Esse formato é o pior caso possível para coleta:
-os valores nunca existem no HTML — são desenhados na tela a partir de consultas
+os valores nunca existem no HTML: são desenhados na tela a partir de consultas
 internas, e as tabelas são virtualizadas, materializando apenas as linhas
 visíveis. Nem Beautiful Soup nem o `page_source` do Selenium alcançariam os
 números. A alternativa seria reconstruir a consulta interna do Power BI, com
-token assinado e corpo proprietário — fora do escopo e instável por natureza.
+token assinado e corpo proprietário, fora do escopo e instável por natureza.
 
 **A via viável para essa fonte não é raspagem.** Os microdados do Novo CAGED são
 publicados como arquivo, por FTP, em texto delimitado por `;`. Isso é degrau 1:
-download e leitura, sem raspagem alguma. O custo está no volume — cada arquivo
+download e leitura, sem raspagem alguma. O custo está no volume: cada arquivo
 mensal traz uma linha por movimentação de emprego do país inteiro, exigindo um
 passo de agregação por setor antes de chegar ao painel. Registrado como caminho
 conhecido para a próxima iteração. **Na entrega final, essa porta foi usada**
 (Fonte 6): o coletor baixa por FTP, agrega cada mês e guarda só os totais.
 
 **Conclusão:** Selenium não foi adotado. A decisão não é por desconhecimento da
-ferramenta, mas porque nenhuma fonte do projeto está no degrau que a exige — e a
+ferramenta, mas porque nenhuma fonte do projeto está no degrau que a exige, e a
 única candidata que parecia estar revelou-se inacessível por qualquer forma de
 raspagem, com uma porta melhor disponível um degrau abaixo.
 
