@@ -23,9 +23,30 @@ Crescimento Econômico, meta 8.6 · pilar **S** do ESG.
 
 ## Como fica
 
-Prints do painel publicado em [`docs/prints/`](docs/prints/).
+Prints do painel em [`docs/prints/`](docs/prints/), de 06/12/2026 (rodando na
+máquina; o link publicado mostra as mesmas telas, menos o Analisador).
 
-<!-- PRINTS -->
+**Para decidir**
+
+| | |
+|---|---|
+| ![Início: as duas decisões](docs/prints/01-inicio.png) | ![Início: onde agir, com a leitura da IA ao lado do gráfico](docs/prints/02-inicio-onde-agir.png) |
+| **Início:** as duas decisões no alto | **Onde agir:** o ranking das UFs e, ao lado, a leitura escrita pela IA, com os números conferidos |
+| ![Planejar um programa](docs/prints/03-planejar.png) | ![Cresce e contrata jovem](docs/prints/04-planejar-cresce-e-contrata.png) |
+| **Planejar um programa:** setores que mais contrataram jovens e cargos de entrada | **Cresce e contrata jovem:** os setores que abrem vagas e contratam jovem acima da média |
+| ![Orientar um jovem](docs/prints/05-orientar.png) | ![Pergunte à IA](docs/prints/06-pergunte.png) |
+| **Orientar um jovem:** o perfil cruzado com o Caged; ⚠️ no cargo que conflita com o declarado | **Pergunte à IA:** a conversa só com os números do painel |
+
+**Como foi feito e Laboratório de IA local**
+
+| | |
+|---|---|
+| ![Do dado ao insight](docs/prints/07-ciclo.png) | ![A bancada dos modelos e o teste de memória](docs/prints/08-ciclo-modelos.png) |
+| **Do dado ao insight:** o ciclo, com os números de cada etapa | **Modelos:** a bancada do modelo local e o teste de memória |
+| ![Dados e método: Novo Caged](docs/prints/09-dados-caged.png) | ![Temas das notícias](docs/prints/10-temas-das-noticias.png) |
+| **Dados e método:** como os microdados viram os números, conferências e limites | **Temas das notícias:** o acervo raspado da Agência Brasil |
+| ![Analisador](docs/prints/11-analisador.png) | |
+| **Analisador (IA local):** o Qwen2.5-1.5B na GPU, pela API, classificando uma notícia do acervo (setor: "Mercado em geral", 62%), com as probabilidades de cada categoria | |
 
 ## Como as partes se ligam
 
