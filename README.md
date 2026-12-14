@@ -14,6 +14,7 @@ Crescimento Econômico, meta 8.6 · pilar **S** do ESG.
 | | |
 |---|---|
 | **Painel publicado** | <https://painel-empregabilidade-jovem-enrrdpvyb5o7qedmt3c3vi.streamlit.app> |
+| **Vídeo da apresentação** | <https://www.youtube.com/watch?v=hpcS30npYHk> |
 | **Código** | <https://github.com/PoddaC/painel-empregabilidade-jovem> |
 | **Artefatos TDSP / CRISP-DM** | [`docs/`](docs/), com o índice no [Project Charter, seção 10](docs/project_charter.md#10-metodologia) |
 
